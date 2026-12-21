@@ -56,6 +56,8 @@ npx netlify dev
 
 欢迎提出玩法、视觉和体验方面的建议，也欢迎提交 Issue 或 Pull Request。[查看贡献指南](CONTRIBUTING.md)。
 
-## 授权与致谢
+## 项目说明
 
-项目代码的开源许可证尚未选定。Three.js 采用 MIT License，详见 [Three.js 许可证](THIRD_PARTY_LICENSES/threejs.txt)。礼盒音乐由项目脚本编配并合成。
+项目灵感与部分素材来源于网络，并进行了个性化设计与修改。本项目仅供学习、交流与个人分享，请勿用于商业用途。
+
+感谢 Three.js 开源项目，相关许可见 [Three.js 许可证](THIRD_PARTY_LICENSES/threejs.txt)。
