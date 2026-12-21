@@ -1,0 +1,11 @@
+#music{position:fixed;top:max(var(--gap),env(safe-area-inset-top));left:max(var(--gap),env(safe-area-inset-left));width:46px;height:46px;color:#ffe5ac;border-radius:50%}
+#music span{width:36px;height:36px;border:1px solid #e9c982;border-radius:50%;box-shadow:0 0 13px #001711aa,inset 0 0 0 3px #072c2599;background:radial-gradient(circle,#bc4040 0 37%,#ffdb87 39%,transparent 42%),repeating-radial-gradient(circle,transparent 0 2px,#ffd77c3d 3px),conic-gradient(#05281f,#507361,#001912,#15372e,#73927a,#05281f)}
+#music:after{content:'♫';font:17px Georgia;position:absolute;text-shadow:0 1px 3px #471719}
+#music[aria-pressed=true]:after{content:'Ⅱ';font:bold 12px Georgia}
+#music[aria-pressed=true] span{animation:record 6s linear infinite;box-shadow:0 0 13px #ffe09770}
+.pure #music{visibility:hidden}
+@keyframes record{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){#music[aria-pressed=true] span{animation:none}}
+#songName{position:fixed;left:calc(max(var(--gap),env(safe-area-inset-left)) + 52px);top:max(var(--gap),env(safe-area-inset-top));line-height:46px;color:#ffeab8;font-size:14px;letter-spacing:.08em;text-shadow:0 1px 5px #001912;pointer-events:none}
+.pure #songName{display:none}
+@media(max-width:360px){#songName{font-size:12px;letter-spacing:0}}

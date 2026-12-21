@@ -1,0 +1,10 @@
+#hud{bottom:max(70px,env(safe-area-inset-bottom));--r:min(354px,clamp(295px,39.5vmin,360px),calc(100vw - 26px),calc(100dvh - 86px))}
+@media(max-width:760px){#manual{bottom:max(70px,env(safe-area-inset-bottom))}#wishBar{bottom:calc(max(70px,env(safe-area-inset-bottom)) + 64px)}}
+.keys{flex-wrap:wrap}
+#policy{width:min(440px,94vw);max-height:85dvh;overflow:auto;padding:24px;background:#062923;color:#f2e5cd;border:1px solid #d7b478;border-radius:12px;font-size:15px;line-height:1.65}
+#policy::backdrop{background:#00110edb}#policy h2,#policy h3{color:#ffe0a5;margin:0}#policy h2{font:23px KaiTi,serif}
+#policy form{float:right}#policy form button{font-size:25px;width:36px}
+#policy section{padding-top:14px;border-top:1px solid #dec18777}
+#policy section button{padding:8px 12px;border-radius:5px;background:#ffdea1;color:#0b2824;font-size:14px;border:none;display:inline-flex;min-height:38px}
+#sentList div{display:flex;align-items:center;justify-content:space-between;margin-top:9px}
+#noticeText{color:#ffde98;margin-bottom:0}

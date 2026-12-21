@@ -1,0 +1,57 @@
+#message small{display:block}
+#message.personal{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;letter-spacing:.035em;width:61%;text-shadow:0 2px 6px #130801,0 0 16px #112a1e,0 0 32px #05251e}
+#letter{width:min(410px,92vw);background:linear-gradient(150deg,#153f35,#031f1b);color:#ffe8bb;border:1px solid #ddbf83;border-radius:12px;padding:24px}
+#letter h2{font:24px KaiTi,serif;margin:0 0 18px}
+#letterClose{float:right;font-size:24px;width:32px}
+#letter::backdrop{background:#001713bd;backdrop-filter:blur(6px)}
+#cardTitle,#words{display:block;resize:none;width:100%;border:1px solid #dcc49188;background:#041e1b88;color:#fff0d4;font:17px/1.7 Georgia,KaiTi,serif;border-radius:6px;padding:12px;max-height:38dvh}
+#cardTitle:focus,#words:focus{outline:1px solid #ffdc99}
+#cardTitle::placeholder,#words::placeholder{color:#d2cbb399}
+.noteLine{display:flex;align-items:center;justify-content:space-between;color:#d3c5a9;font-size:13px;margin:6px 0 12px}
+#defaultWish{min-height:36px}
+#saveWish{background:#ffe0a5;color:#063226;border-radius:5px;width:100%;min-height:46px;font-size:16px}
+#saveWish:disabled{opacity:.5}
+#writeWish,#editGift{color:#ffda92}
+#editGift{font-size:15px;margin:0 0 12px;min-height:36px;border-bottom:1px solid #ddbf8366}
+#giftText{overflow-wrap:anywhere;white-space:pre-line}
+@media(max-width:640px){
+ #message.personal{width:92%;top:44%}
+ #wishBar{gap:2px;padding-inline:7px;font-size:14px}
+ #wishBar button{padding-inline:5px}
+}
+@media(max-height:540px){#message.personal{top:34%;width:90%}#wishBar{bottom:72px}}
+#message.personal{pointer-events:auto;overflow:auto;touch-action:pan-y;scrollbar-width:thin}
+
+#wishes:has(.personal){background:radial-gradient(ellipse 52% 39% at 50% 44%,#021714b8,transparent)}
+@media(max-width:640px){#wishes:has(.personal){background:radial-gradient(ellipse 95% 26% at 50% 44%,#001713cc,#00171377 55%,transparent)}}
+#cards [data-tone="0"]{--paper:#c93a3c;--edge:#841529;--print:#fff0c4}
+#cards [data-tone="1"]{--paper:#167555;--edge:#004333;--print:#fff2c6}
+#cards [data-tone="2"]{--paper:#ffe39c;--edge:#e4aa4f;--print:#592d14}
+#cards [data-tone="3"]{--paper:#fff9e7;--edge:#ffe6b7;--print:#8b2031}
+#cards button[data-tone]{background:linear-gradient(140deg,var(--paper),var(--edge));color:var(--print);border-color:#ffe3a0;outline-color:color-mix(in srgb,var(--print) 53%,transparent);text-wrap:balance}
+#cards button[aria-current=true]{box-shadow:0 0 0 2px #fff2c2,0 0 22px #ffdc86b8}
+#cards button.written{text-wrap:balance;font-style:normal;overflow-wrap:anywhere;padding:5px 8px;line-height:1.25}
+#cards button.written:before{content:'✉';font-family:Georgia,serif}
+body:not(.recipient) #cards button:hover:before{content:'✎'}
+#letterTitle{padding-right:30px}
+@media(max-width:640px){
+ #cards button.written{padding:4px 6px;font-size:2.45vw;gap:1px}
+ #wishBar{max-width:99vw;gap:0}
+ #wishBar button{padding-inline:4px}
+}
+@media(max-height:540px){
+
+ #cards button{width:12vw;font-size:min(1.3vw,2.4vh)}
+ #message.personal{width:58%}
+
+}
+#letter h2{margin-bottom:8px}
+#letter p{font-size:13px;color:#d2cbb3;margin:0 0 16px;line-height:1.6}
+#letter label{font-size:15px;color:#ffe8bb}
+#cardTitle{margin-top:6px}
+#useTitle{color:#ffdc99;min-height:32px}
+#useTitle:disabled{visibility:hidden}
+#letter .noteLine:has(#useTitle){margin:9px 0 4px}
+#cards button.longTitle{font-size:min(1vw,1.55vh);gap:0}
+@media(max-width:640px) and (min-height:541px){#cards button.longTitle{font-size:2.13vw;line-height:1.12}}
+@media(max-height:540px){#cards button.written{font-size:min(1.1vw,1.8vh);gap:0;padding:2px 4px}}

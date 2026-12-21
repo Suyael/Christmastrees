@@ -1,0 +1,13 @@
+<dialog id="letter" aria-labelledby="letterTitle">
+  <form method="dialog">
+    <button id="letterClose" aria-label="关闭" type="submit">×</button>
+    <h2 id="letterTitle">写一段祝福</h2>
+    <p>标题显示在卡面，正文显示在树中央。留空沿用默认文字。</p>
+    <label for="cardTitle">标题</label>
+    <input id="cardTitle" maxlength="16" autocomplete="off" autofocus>
+    <div class="noteLine"><label for="words">正文</label><button type="button" id="useTitle">用标题作正文</button></div>
+    <textarea id="words" maxlength="120" rows="4"></textarea>
+    <div class="noteLine"><button type="button" id="defaultWish">恢复默认</button><span id="wordCount"></span></div>
+    <button id="saveWish" type="button">写在这张卡上</button>
+  </form>
+</dialog>

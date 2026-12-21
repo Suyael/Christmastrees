@@ -1,0 +1,2096 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#031411"><meta name="description" content="一棵用手势展开的圣诞树。挂上照片，挥手翻看。"><title>圣诞树记忆碎片 · Magic Christmas</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{--ink:#fff5dd;--gold:#efcf90;--edge:rgba(247,224,171,.16);--pane:rgba(3,23,25,.78);color:var(--ink);font:13px 'Segoe UI','Microsoft YaHei',sans-serif;background:#041d1f;user-select:none}
+#sky,#sky:before,#sky:after,#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+#sky{background:radial-gradient(ellipse at 50% 96%,#34605952,transparent 43%),radial-gradient(ellipse at 50% 43%,#17463e,#082824 43%,transparent 74%),linear-gradient(115deg,#020b0b,#041211 45%,#04151c)}
+#sky:before{content:'';background:radial-gradient(ellipse at 30% 36%,#49be9820,transparent 55%),linear-gradient(140deg,#02201d 5%,transparent 42% 67%,#00090988),radial-gradient(ellipse at 51% 14%,#ebcf8044,transparent 14%);opacity:.65}
+#sky:after{content:'';background:radial-gradient(ellipse at 50% 0,#eff59977,transparent 50%),linear-gradient(#72d2a599,transparent);opacity:0;transition:opacity 1.2s}
+body.wish #sky:after{opacity:.9}
+#stage{touch-action:none;cursor:grab}#stage:active{cursor:grabbing}
+[hidden]{display:none!important}
+:root{--r:min(354px,clamp(295px,39.5vmin,360px),calc(100vw - 26px),calc(100dvh - 28px));--gap:clamp(12px,2.4vmin,32px)}
+button{display:flex;align-items:center;justify-content:center;background:none;color:inherit;font:inherit;cursor:pointer;padding:0;border:0;touch-action:manipulation;transition:color .22s,filter .22s,scale .22s;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:1px solid #ffe6b4;outline-offset:2px}
+svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.42;stroke-linecap:round;stroke-linejoin:round;fill:none;overflow:visible;pointer-events:none;flex-shrink:0}
+button:active{scale:.94}
+#hud{position:fixed;right:max(var(--gap),env(safe-area-inset-right));bottom:max(var(--gap),env(safe-area-inset-bottom));width:var(--r);height:var(--r);pointer-events:none;color:#f6e6c6}
+#dial{position:absolute;inset:0;opacity:0;visibility:hidden;transform:scale(.70);transform-origin:89% 89%;transition:transform .43s cubic-bezier(.19,.8,.22,1),opacity .32s,visibility .36s;background:radial-gradient(circle,#0017149c 0%,#01191574 50%,#061c1900 71%);border-radius:50%;isolation:isolate}
+#dial.open{opacity:1;visibility:visible;transform:scale(1)}
+#dial.open button,#star{pointer-events:auto}
+.rim,#progress{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.rim{filter:drop-shadow(0 0 4px #142422)}
+#sparks,#sweep,#pointer{filter:drop-shadow(0 0 4px #ffc976)}
+#sweep{stroke:#ffe2a2;stroke-width:1.7}
+#hit{touch-action:none;pointer-events:stroke;cursor:crosshair}
+#progress:focus-visible{outline:none}#progress:focus-visible #hit{stroke:#fede9436}
+#star,#help,#flurry{position:absolute;width:clamp(47px,6.6vmin,62px);height:clamp(47px,6.6vmin,62px);border-radius:50%}
+#star{right:-1%;bottom:-1%;background:radial-gradient(circle,#ffd99a30,transparent 70%);color:#ffebcb}
+#star svg{width:100%;height:100%;filter:drop-shadow(0 0 6px #ffda83a3)}
+#star .opened,#star[aria-expanded=true] .closed{display:none}
+#star[aria-expanded=true] .opened{display:block}
+#star .closed{transform-origin:center;animation:glimmer 4s ease-in-out infinite}
+#help{left:-1%;bottom:-1%;opacity:.74}
+#help svg{width:20px;stroke-width:1.25}
+#flurry{bottom:5.1%;left:50%;translate:-50% 50%;width:44px;height:44px}
+#flurry svg{width:23px;height:23px;stroke-width:1.65;color:#ffedc9;filter:drop-shadow(0 0 6px #fbc171);transition:transform 1s}
+#flurry:hover svg{transform:rotate(120deg)}
+.petal,#expand{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;width:23%;height:20%;min-height:44px;flex-direction:column;gap:5px;font-size:clamp(13px,1.59vmin,15px);letter-spacing:.045em;border-radius:50%;text-shadow:0 1px 4px #001715,0 0 6px #001511,0 0 12px #001715;line-height:1.2}
+.petal svg{width:1.53em;height:1.53em;color:#f5d399;filter:drop-shadow(0 1px 3px #071d17)}
+#load{--x:34.7%;--y:23.2%}
+#inspect{--x:65.3%;--y:23.2%}
+#reset{--x:19.7%;--y:50%}
+#fullBtn{--x:80.3%;--y:50%}
+#camButton{--x:34.7%;--y:76.2%}
+#sendWish{--x:65.3%;--y:76.2%}
+#expand{--x:50%;--y:50%;width:27%;height:27%;gap:3px;background:radial-gradient(#ffc25921,transparent 72%);color:#fff1cf;letter-spacing:.14em;text-indent:.14em;font-weight:500}
+#expand svg{width:34%;height:34%;color:#ffdf9c;filter:drop-shadow(0 0 7px #ffc35a)}
+#expand .closeIcon,#expand[aria-pressed=true] .openIcon{display:none}
+#expand[aria-pressed=true] .closeIcon{display:block}
+#camButton.on,#camButton.on svg{color:#99f2c1}
+@keyframes glimmer{50%{transform:scale(.87);opacity:.79}}
+@media(hover:hover){button:hover,#help:hover{color:white;filter:drop-shadow(0 0 6px #ffd590b8);opacity:1;scale:1.055}#hud button:hover svg{color:#ffebbc}}
+body.wish #hud,body.view #hud{visibility:hidden;opacity:0}
+body.pure #hud,body.pure #manual{opacity:0;visibility:hidden}
+body.pure #hud *{pointer-events:none!important;visibility:hidden!important}
+#manual{position:fixed;left:max(var(--gap),env(safe-area-inset-left));bottom:max(var(--gap),env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(6,1fr);width:min(clamp(276px,24vw,406px),calc(100vw - 2 * var(--gap) - 54px));color:#f6e6c6;text-shadow:0 1px 5px #001713,0 0 12px #001713}
+#manual .thread{position:absolute;bottom:100%;width:100%;height:15px;opacity:.73;pointer-events:none}
+#manual button{min-height:50px;flex-direction:column;gap:6px;font-size:clamp(12px,1.45vmin,15px);letter-spacing:.06em}
+#manual button svg{color:#f5d399;filter:drop-shadow(0 1px 3px #001713)}
+#manual button.active,#manual button.active svg,#manual button:hover svg{color:#fff3cf;filter:drop-shadow(0 0 5px #ffd07d)}
+#live{position:fixed;left:var(--gap);bottom:calc(var(--gap) + 82px);width:clamp(162px,13vw,248px);border:1px solid #f1d39163;padding:4px;background:#041c19c9;box-shadow:0 0 32px #00171388;border-radius:22px 22px 3px 3px;z-index:4}
+#video{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;transform:scaleX(-1);border-radius:18px 18px 2px 2px}
+#live div{display:flex;align-items:center;justify-content:space-between;padding-left:8px;color:#efd9ad}
+#stop,#dismiss{font-size:22px;width:38px;height:34px}
+#status:before{content:'';display:inline-block;height:6px;width:6px;border-radius:50%;background:#92f8c5;box-shadow:0 0 8px #96ffdb;margin-right:7px}
+#info{color:#eddfc3;background:radial-gradient(ellipse at top,#164039,#021a17);max-width:min(92vw,410px);max-height:92dvh;overflow:auto;padding:28px 30px 22px;line-height:1.78;border:1px solid #e2bd7c99;outline:1px solid #e4b96b59;outline-offset:-7px;border-radius:8px;text-align:left}
+#info::backdrop{background:#000f10aa;backdrop-filter:blur(5px)}
+#info h2{font:22px Georgia,'Songti SC',SimSun,serif;color:#ffe2aa;letter-spacing:.12em;margin:0;text-align:center}
+#info p{color:#e3e7db;margin:13px 0;font-size:13px}
+#info small{color:#a6bdb2;display:block;text-align:center;margin-top:12px}
+#dismiss{position:absolute;right:12px;top:13px}
+footer{display:grid;grid-template-columns:repeat(3,1fr);gap:9px 3px;border-block:1px solid #e4c69a3b;padding:11px 0}
+footer button{flex-direction:column;gap:5px;font-size:12px;min-height:51px}
+footer svg{color:var(--gold)}
+.keys{display:flex;justify-content:center;gap:6px}
+.keys button{font-size:12px;padding:0 7px;min-height:40px;border-bottom:1px solid #fce1af4a;color:#ffe9b7}
+.keys button:nth-child(-n+2){font-size:18px;width:35px}
+#toast{position:fixed;top:6%;left:50%;transform:translateX(-50%);padding:10px 19px;border-block:1px solid #ffe4b060;background:#06221efd;color:#fff0d0;min-width:min(250px,92vw);text-align:center;max-width:92vw;z-index:5}
+.glass{display:flex;align-items:center;justify-content:center;gap:7px;color:var(--ink);background:linear-gradient(90deg,transparent,#021a17f5 12% 88%,transparent);padding:3px 23px;border-block:1px solid #ffe9b956}
+.glass button{min-height:44px;padding:0 8px}
+#albumBar button[data-close],#wishBar button[data-prev],#wishBar button[data-next],#albumBar button[data-next],#albumBar button[data-prev]{font-size:22px;min-width:34px}
+#wishBar{position:fixed;left:50%;translate:-50% 0;white-space:nowrap;bottom:var(--gap)}
+@media(max-width:960px),(max-aspect-ratio:5/4){
+  #dial{background:radial-gradient(circle,#031915f2 0 30%,#021b18e6 56%,#05181400 72%)}
+  #hud:has(#dial.open)~#manual{visibility:hidden}
+}
+@media(max-width:880px){
+  #wishBar{bottom:calc(max(var(--gap),env(safe-area-inset-bottom)) + 72px)}
+  body.wish #manual,body.view #manual{left:50%;translate:-50% 0}
+}
+@media(max-width:640px){
+ #live{top:var(--gap);bottom:auto;width:133px}
+ #manual button{min-height:46px;gap:4px}
+ #manual button svg{width:20px;height:20px}
+ #info{padding:22px 20px}
+ #albumBar{gap:1px;padding:0 7px}
+ #albumBar button{padding-inline:6px}
+}
+@media(max-width:355px),(max-height:360px){.petal{font-size:12px}.petal svg{width:17px;height:17px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}}
+
+
+#wishes,#memory{position:fixed;inset:0;pointer-events:none;touch-action:none}
+#wishes button,#memory>*{pointer-events:auto}
+
+#message{position:absolute;left:50%;top:44%;width:68%;transform:translate(-50%,-50%);font:clamp(22px,min(5.1vw,8vh),108px)/1.07 Georgia,'STKaiti',KaiTi,serif;text-align:center;color:#ffedc6;text-shadow:0 2px 9px #2f130d,0 0 20px #ffe99675;letter-spacing:-.02em;text-wrap:balance}
+#message small{font:normal .4em/1.32 Georgia,KaiTi,serif;margin-top:1.3em;color:var(--ink);letter-spacing:0}
+#cards button{position:absolute;width:min(12vw,19vh);aspect-ratio:1.56;display:flex;flex-direction:column;gap:4px;font:italic min(1.25vw,2.35vh) Georgia,KaiTi,serif;border-radius:1px;background:linear-gradient(145deg,#22463d,#032123);color:#f5e5bc;border:1px solid #dbc88b;outline:1px solid #ddc88b88;outline-offset:-6px;box-shadow:0 4px 30px #142c2350;transform:translate(-50%,-50%) rotate(var(--a));animation:arrive .8s both}
+#cards button:before{content:'✦';font-style:normal}
+#cards button:nth-child(3n+1),#cards button:hover{background:#fff2d4;color:#654728;outline-color:#b7975e}
+#cards button.focus{scale:1.22;box-shadow:0 0 30px #ffde90bf}
+#cards button:hover{scale:1.09}
+
+#memory{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+figure{margin:0;background:#ffefce;padding:clamp(10px,1.55vh,22px) clamp(10px,1.55vh,22px) 7px;outline:1px solid #bda06b;outline-offset:-5px;box-shadow:0 0 25px #ffd49773,0 12px 58px #041713a3;border-radius:4px}
+#photo{display:block;max-height:57vh;max-width:74vw;margin:auto;box-shadow:0 0 0 1px #977a48;pointer-events:none}
+figcaption{font:italic 16px Georgia,KaiTi,serif;text-align:center;color:#594130;margin-top:7px;max-width:65vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#albumBar span{padding:0 7px;font:14px Georgia}
+@keyframes arrive{from{opacity:0;transform:translate(-50%,-50%) perspective(400px) rotateY(85deg) scale(.5)}}
+@media(max-width:640px) and (min-height:541px){#message{width:96%;font-size:7.7vw;top:47%}
+#cards button{width:19vw;font-size:2.25vw;padding:4px;top:21%!important}
+#cards button:nth-child(n+5){top:68%!important}
+#cards button:nth-child(4n+1){left:15%!important}#cards button:nth-child(4n+2){left:38%!important}#cards button:nth-child(4n+3){left:62%!important}#cards button:nth-child(4n){left:85%!important}
+#photo{max-width:85vw}#toast{top:19%}
+}
+
+.still #star .closed{animation:none}
+
+#give{position:fixed;right:var(--gap);top:max(var(--gap),env(safe-area-inset-top));min-height:44px;gap:9px;color:#ffe3a9;font-size:15px;text-shadow:0 1px 6px #00120d;border-bottom:1px solid #edcb8155}
+.pure #give,.wish #give,.view #give{display:none}
+#shareBox{background:linear-gradient(145deg,#133d34,#001a16);color:#fff1d5;width:min(390px,92vw);padding:30px;border:1px solid #dfbf86;border-radius:10px;font-size:16px;line-height:1.65}
+#shareBox::backdrop{background:#001410ad;backdrop-filter:blur(5px)}
+#giftNote{color:#dbd8bc;font-size:13px;margin:-6px 0 16px}#giftNote summary{cursor:pointer;padding:5px 0}#giftTitle{margin:0;font:23px KaiTi,serif;color:#ffe0a5}
+#generate,#copyGift{padding:12px;width:100%;background:#ffe0a5;color:#063226;border-radius:5px}
+#cancelGift{position:absolute;right:8px;top:7px;width:44px;height:44px;font-size:24px}
+#giftUrl{width:100%;background:#021a16;color:white;border:1px solid #ebc68080;padding:10px;margin-bottom:14px;font-size:16px}
+.recipient #inspect{--x:50%;--y:21%}
+@media(max-height:490px){#hud:has(#dial.open)~#give{display:none}}
+@media(max-width:640px){#manual,#hud{bottom:max(54px,env(safe-area-inset-bottom))}}
+#hud{bottom:max(70px,env(safe-area-inset-bottom));--r:min(354px,clamp(295px,39.5vmin,360px),calc(100vw - 26px),calc(100dvh - 86px))}
+@media(max-width:760px){#manual{bottom:max(70px,env(safe-area-inset-bottom))}#wishBar{bottom:calc(max(70px,env(safe-area-inset-bottom)) + 64px)}}
+.keys{flex-wrap:wrap}
+#policy{width:min(440px,94vw);max-height:85dvh;overflow:auto;padding:24px;background:#062923;color:#f2e5cd;border:1px solid #d7b478;border-radius:12px;font-size:15px;line-height:1.65}
+#policy::backdrop{background:#00110edb}#policy h2,#policy h3{color:#ffe0a5;margin:0}#policy h2{font:23px KaiTi,serif}
+#policy form{float:right}#policy form button{font-size:25px;width:36px}
+#policy section{padding-top:14px;border-top:1px solid #dec18777}
+#policy section button{padding:8px 12px;border-radius:5px;background:#ffdea1;color:#0b2824;font-size:14px;border:none;display:inline-flex;min-height:38px}
+#sentList div{display:flex;align-items:center;justify-content:space-between;margin-top:9px}
+#noticeText{color:#ffde98;margin-bottom:0}
+#message small{display:block}
+#message.personal{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;letter-spacing:.035em;width:61%;text-shadow:0 2px 6px #130801,0 0 16px #112a1e,0 0 32px #05251e}
+#letter{width:min(410px,92vw);background:linear-gradient(150deg,#153f35,#031f1b);color:#ffe8bb;border:1px solid #ddbf83;border-radius:12px;padding:24px}
+#letter h2{font:24px KaiTi,serif;margin:0 0 18px}
+#letterClose{float:right;font-size:24px;width:32px}
+#letter::backdrop{background:#001713bd;backdrop-filter:blur(6px)}
+#cardTitle,#words{display:block;resize:none;width:100%;border:1px solid #dcc49188;background:#041e1b88;color:#fff0d4;font:17px/1.7 Georgia,KaiTi,serif;border-radius:6px;padding:12px;max-height:38dvh}
+#cardTitle:focus,#words:focus{outline:1px solid #ffdc99}
+#cardTitle::placeholder,#words::placeholder{color:#d2cbb399}
+.noteLine{display:flex;align-items:center;justify-content:space-between;color:#d3c5a9;font-size:13px;margin:6px 0 12px}
+#defaultWish{min-height:36px}
+#saveWish{background:#ffe0a5;color:#063226;border-radius:5px;width:100%;min-height:46px;font-size:16px}
+#saveWish:disabled{opacity:.5}
+#writeWish,#editGift{color:#ffda92}
+#editGift{font-size:15px;margin:0 0 12px;min-height:36px;border-bottom:1px solid #ddbf8366}
+#giftText{overflow-wrap:anywhere;white-space:pre-line}
+@media(max-width:640px){
+ #message.personal{width:92%;top:44%}
+ #wishBar{gap:2px;padding-inline:7px;font-size:14px}
+ #wishBar button{padding-inline:5px}
+}
+@media(max-height:540px){#message.personal{top:34%;width:90%}#wishBar{bottom:72px}}
+#message.personal{pointer-events:auto;overflow:auto;touch-action:pan-y;scrollbar-width:thin}
+
+#wishes:has(.personal){background:radial-gradient(ellipse 52% 39% at 50% 44%,#021714b8,transparent)}
+@media(max-width:640px){#wishes:has(.personal){background:radial-gradient(ellipse 95% 26% at 50% 44%,#001713cc,#00171377 55%,transparent)}}
+#cards [data-tone="0"]{--paper:#c93a3c;--edge:#841529;--print:#fff0c4}
+#cards [data-tone="1"]{--paper:#167555;--edge:#004333;--print:#fff2c6}
+#cards [data-tone="2"]{--paper:#ffe39c;--edge:#e4aa4f;--print:#592d14}
+#cards [data-tone="3"]{--paper:#fff9e7;--edge:#ffe6b7;--print:#8b2031}
+#cards button[data-tone]{background:linear-gradient(140deg,var(--paper),var(--edge));color:var(--print);border-color:#ffe3a0;outline-color:color-mix(in srgb,var(--print) 53%,transparent);text-wrap:balance}
+#cards button[aria-current=true]{box-shadow:0 0 0 2px #fff2c2,0 0 22px #ffdc86b8}
+#cards button.written{text-wrap:balance;font-style:normal;overflow-wrap:anywhere;padding:5px 8px;line-height:1.25}
+#cards button.written:before{content:'✉';font-family:Georgia,serif}
+body:not(.recipient) #cards button:hover:before{content:'✎'}
+#letterTitle{padding-right:30px}
+@media(max-width:640px){
+ #cards button.written{padding:4px 6px;font-size:2.45vw;gap:1px}
+ #wishBar{max-width:99vw;gap:0}
+ #wishBar button{padding-inline:4px}
+}
+@media(max-height:540px){
+
+ #cards button{width:12vw;font-size:min(1.3vw,2.4vh)}
+ #message.personal{width:58%}
+
+}
+#letter h2{margin-bottom:8px}
+#letter p{font-size:13px;color:#d2cbb3;margin:0 0 16px;line-height:1.6}
+#letter label{font-size:15px;color:#ffe8bb}
+#cardTitle{margin-top:6px}
+#useTitle{color:#ffdc99;min-height:32px}
+#useTitle:disabled{visibility:hidden}
+#letter .noteLine:has(#useTitle){margin:9px 0 4px}
+#cards button.longTitle{font-size:min(1vw,1.55vh);gap:0}
+@media(max-width:640px) and (min-height:541px){#cards button.longTitle{font-size:2.13vw;line-height:1.12}}
+@media(max-height:540px){#cards button.written{font-size:min(1.1vw,1.8vh);gap:0;padding:2px 4px}}
+#music{position:fixed;top:max(var(--gap),env(safe-area-inset-top));left:max(var(--gap),env(safe-area-inset-left));width:46px;height:46px;color:#ffe5ac;border-radius:50%}
+#music span{width:36px;height:36px;border:1px solid #e9c982;border-radius:50%;box-shadow:0 0 13px #001711aa,inset 0 0 0 3px #072c2599;background:radial-gradient(circle,#bc4040 0 37%,#ffdb87 39%,transparent 42%),repeating-radial-gradient(circle,transparent 0 2px,#ffd77c3d 3px),conic-gradient(#05281f,#507361,#001912,#15372e,#73927a,#05281f)}
+#music:after{content:'♫';font:17px Georgia;position:absolute;text-shadow:0 1px 3px #471719}
+#music[aria-pressed=true]:after{content:'Ⅱ';font:bold 12px Georgia}
+#music[aria-pressed=true] span{animation:record 6s linear infinite;box-shadow:0 0 13px #ffe09770}
+.pure #music{visibility:hidden}
+@keyframes record{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){#music[aria-pressed=true] span{animation:none}}
+#songName{position:fixed;left:calc(max(var(--gap),env(safe-area-inset-left)) + 52px);top:max(var(--gap),env(safe-area-inset-top));line-height:46px;color:#ffeab8;font-size:14px;letter-spacing:.08em;text-shadow:0 1px 5px #001912;pointer-events:none}
+.pure #songName{display:none}
+@media(max-width:360px){#songName{font-size:12px;letter-spacing:0}}
+#importStatus{position:fixed;top:calc(max(var(--gap),env(safe-area-inset-top)) + 49px);right:var(--gap);font-size:13px;color:#ffe4ab;pointer-events:none;text-shadow:0 1px 4px #001713}.pure #importStatus,.wish #importStatus,.view #importStatus{display:none}</style>
+</head>
+<body>
+<div id="sky"></div><canvas id="stage" aria-label="圣诞树，拖动旋转，滚轮或双指缩放，空格键展开"></canvas>
+<svg aria-hidden="true" style="position:fixed;width:0;height:0"><defs>
+<symbol id="palm" viewBox="0 0 24 24"><path d="M6.5 13V6a1.4 1.4 0 0 1 2.8 0v5-7.8a1.4 1.4 0 0 1 2.8 0v7.6V4.2a1.4 1.4 0 0 1 2.8 0v7.2-5a1.42 1.42 0 0 1 2.84 0v6.8l1.55-2.2c1.6-2.2 3.55-.56 2.56 1.16L18 19c-2.2 4.2-9.2 4.2-11.5.3L2 12c-1-2.1 1-3.3 2.3-1.7L6.5 13Z"/></symbol>
+<symbol id="fist" viewBox="0 0 24 24"><path d="M5 10V6.5a1.9 1.9 0 0 1 3.8 0V10 5a2 2 0 0 1 4 0v4-3.2a1.9 1.9 0 0 1 3.8 0V10 7.5a1.8 1.8 0 0 1 3.6 0V15a6 6 0 0 1-6 6h-3.5c-4 0-6.1-3.5-7.5-7.5C2.5 11.55 3.65 10 5 10h6c2.4 0 2.2 3.4 0 3.4H8.5l.5 2.1"/></symbol>
+<symbol id="spin" viewBox="0 0 24 24"><path d="M3 11a9 9 0 0 1 15-6l2.5 2.5m0-5v5h-5M21 13A9 9 0 0 1 6 19l-2.5-2.5m0 5v-5h5"/><path d="M10 12h4m-2-2v4"/></symbol>
+<symbol id="v" viewBox="0 0 24 24"><path d="M10 12 6 3.8c-.9-2 1.8-3.3 2.8-1.3L13 10l2.7-7.1c.8-2.1 3.4-1.3 2.9.8L16.9 11c2.5-.6 3.6.8 3.1 3.5L19 18c-1.55 5.3-9.1 5.5-12 1.5L3.8 15c-1.4-2.2 1.1-3.7 2.4-2l2.3 2.8-2.2-4c-1.1-2.1 1-3.1 2.4-1.6L12 14m5-3-4.8 1.7c-2 .8-1.15 3 .6 2.9l2-.2-1.5 2"/></symbol>
+<symbol id="pinch" viewBox="0 0 24 24"><path d="M6 18c-1-2.3-1.2-5.3.7-6.9l3.4-2.7c1-.8 2.5.3 2 1.4L10 13l2 .8 3.7-9.1c.9-2.1 3.5-.7 2.7 1l-2.5 6 2.5-3.2c1.2-1.6 3.1 0 2 1.5L18 13.8l1.5-.7c1.9-.8 2.5 1.6 1.2 2.7l-4.2 4c-2.8 2.5-8.8 1.6-10.5-1.8ZM3 6h4M5 4v4"/></symbol>
+<symbol id="swipe" viewBox="0 0 24 24"><path d="M2 6h20M5 3 2 6l3 3m14-6 3 3-3 3M9 16V9a1.5 1.5 0 0 1 3 0v4l5 1c1.5.3 2.3 1.8 1.8 3.3L17.5 21h-7L6 16.5c-1.4-1.4-.1-3 1.5-2Z"/></symbol>
+<symbol id="cam" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-3v10l-6-3Z"/></symbol>
+<symbol id="pic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m4 18 5-5 3 3 4-5 5 5"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
+<symbol id="hide" viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12 12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+<symbol id="undo" viewBox="0 0 24 24"><path d="M4 5v6h6M4 11a8 8 0 1 1 2 7"/></symbol>
+</defs></svg>
+<div id="hud">
+<nav id="dial" aria-label="圣诞花环" aria-hidden="true" inert>
+  <svg class="rim" viewBox="0 0 360 360" aria-hidden="true">
+    <defs>
+      <linearGradient id="wire" x2="1" y2=".45"><stop stop-color="#ffe1a1"/><stop offset=".22" stop-color="#ad8451"/><stop offset=".43" stop-color="#ffe9b4"/><stop offset=".8" stop-color="#ae7741"/><stop offset="1" stop-color="#ffe7a6"/></linearGradient>
+      <radialGradient id="berry" cx=".27" cy=".18" r=".86"><stop stop-color="#ffc29a"/><stop offset=".23" stop-color="#e7463f"/><stop offset=".72" stop-color="#9c1018"/><stop offset="1" stop-color="#53080c"/></radialGradient>
+      <linearGradient id="scarlet" x1="0" y1="0" x2=".2" y2="1"><stop stop-color="#e77657"/><stop offset=".24" stop-color="#be2335"/><stop offset=".6" stop-color="#861129"/><stop offset=".86" stop-color="#cd4140"/><stop offset="1" stop-color="#630817"/></linearGradient>
+      <path id="pin" d="M0 -7Q.8 -1 5.4 0Q1 1 0 7Q-1 1-5.4 0Q-1-1 0-7" fill="#ffeabd" stroke="none"/>
+      <g id="bowwing" stroke="#f9cf84" stroke-width=".55">
+        <path d="M0 0Q-10 11-24 18L-15 19L-14 26Q-1 14 0 0Z" fill="url(#scarlet)"/>
+        <path d="M0 0C-10-8-23-18-26-9C-30 8-22 12 0 3Z" fill="url(#scarlet)"/>
+        <path d="M-1 2C-18 3-23 1-25 5C-25 11-10 8-1 2" fill="#590f1a"/>
+        <path d="M-1 0Q-18-6-21-4" fill="none" opacity=".65"/>
+      </g>
+    </defs>
+    <circle cx="180" cy="180" r="161" stroke="url(#wire)" opacity=".64" stroke-width=".85"/>
+    <circle cx="180" cy="180" r="154" stroke="url(#wire)" opacity=".7" stroke-dasharray=".12 10.6" stroke-width="1.48"/>
+    <circle cx="180" cy="180" r="166" stroke="url(#wire)" opacity=".48" stroke-dasharray="180 60 120 50" stroke-width=".56"/>
+    <g id="boughs"></g>
+    <g transform="translate(180 19)"><use href="#bowwing"/><use href="#bowwing" transform="scale(-1 1)"/><rect x="-4.5" y="-6" width="9" height="13" rx="3" fill="url(#scarlet)" stroke="#f5d48d" stroke-width=".9"/></g>
+    <g id="sparks"><use href="#pin" x="19" y="180"/><use href="#pin" x="341" y="180"/><use href="#pin" x="180" y="121"/><use href="#pin" x="180" y="239"/></g>
+    <circle cx="180" cy="180" r="59" stroke="url(#wire)" stroke-width=".84" opacity=".59"/>
+    <circle cx="180" cy="180" r="54" stroke="url(#wire)" stroke-width=".62" opacity=".55" stroke-dasharray="38 21 53 38 23"/>
+  </svg>
+  <button class="petal" id="load" title="添加照片，可多选"><svg viewBox="0 0 24 24"><path d="M13 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-8M16 6h6m-3-3v6M4 18l5-5 3 3 3-4 5 5"/><circle cx="8" cy="9" r="1.6"/></svg>挂照片</button>
+  <button class="petal" id="inspect" title="翻看相册"><svg viewBox="0 0 24 24"><path d="M12 6Q7 2 2 5v14q5-3 10 1 5-4 10-1V5q-5-3-10 1v14"/><path d="M5 10q2-1 4 .2m6-.2q2-1 4-.6M5 13q2-.9 4 .2"/></svg><span id="amount">相册</span></button>
+  <button class="petal" id="reset" title="复位 · R"><svg><use href="#undo"/></svg>复位</button>
+  <button class="petal" id="fullBtn" title="全屏 · F"><svg><use href="#full"/></svg><span id="fullLabel">全屏</span></button>
+  <button class="petal" id="camButton" onclick="document.getElementById('help').click()"><svg><use href="#palm"/></svg>操作</button>
+  <button class="petal" id="sendWish" title="打开圣诞祝福 · V"><svg viewBox="0 0 24 24"><path d="M2 10h20v11H2zM2 10l10 6 10-6M2 10l5-4m15 4-5-4"/><path d="M12 1l1.3 3.8L17 6l-3.7 1.2L12 11l-1.2-3.8L7 6l3.8-1.2Z"/></svg>祝福</button>
+  <button id="expand" title="展开或收拢 · 空格"><svg viewBox="0 0 36 36"><g class="openIcon"><path d="M18 2Q19 15 31 17Q19 19 18 33Q16 19 5 17Q16 15 18 2Z" fill="#ffedbb88"/><path d="M28 3v7m-3.5-3.5h7M8 24v6m-3-3h6"/><path d="m18 11 1.6 4.5L23 17l-3.4 1.6L18 24l-1.6-5.4L13 17l3.4-1.5Z" fill="#fff3d7"/></g><path class="closeIcon" d="M18 3l-8 10h4l-8 9h6l-8 8h28l-8-8h6l-8-9h4L18 3Zm0 27v4"/></svg><span id="toggle">展开</span></button>
+  <svg viewBox="0 0 360 360" id="progress" role="slider" tabindex="0" aria-label="沿环拖动展开或收拢" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <circle id="sweep" cx="180" cy="180" r="59" pathLength="100" transform="rotate(-90 180 180)" stroke-dasharray="100" stroke-dashoffset="100"/>
+    <circle id="pointer" cx="180" cy="121" r="2.3" fill="#ffedb8" stroke="none"/>
+    <circle id="hit" cx="180" cy="180" r="59" stroke="transparent" stroke-width="22"/>
+  </svg>
+  <button id="flurry" title="搅动飞雪" aria-label="搅动飞雪"><svg viewBox="0 0 30 30"><g id="frost"><path d="M15 2v26M11.5 5 15 8.5 18.5 5M11.5 25l3.5-3.5 3.5 3.5"/></g><use href="#frost" transform="rotate(60 15 15)"/><use href="#frost" transform="rotate(120 15 15)"/></svg></button>
+  <button id="help" title="操作说明" aria-label="操作说明"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M9 9a3 3 0 0 1 6 0c0 2.4-3 2.4-3 5m0 2.7v.2"/></svg></button>
+</nav>
+<button id="star" aria-expanded="false" aria-controls="dial" aria-label="打开花环" title="打开花环">
+  <svg viewBox="0 0 64 64">
+   <circle cx="32" cy="32" r="25" stroke="url(#wire)" stroke-width=".9" stroke-dasharray="51 8 27 8 52 9"/>
+   <circle cx="32" cy="32" r="29" stroke="#f6cb82" opacity=".67" stroke-width="1.5" stroke-dasharray=".1 11.3"/>
+   <g class="closed"><use href="#pin" transform="translate(32 32) scale(2.45)"/><use href="#pin" transform="translate(43 20) scale(.6)"/><circle cx="13" cy="48" r="2.8" fill="url(#berry)"/></g>
+   <path class="opened" d="m24 24 16 16m0-16L24 40"/>
+  </svg>
+</button>
+</div>
+<div id="wishes" hidden>
+  <div id="cards"></div><div id="message"></div>
+  <div id="wishBar" class="glass"><button data-prev title="上一张">‹</button><button id="lang">中文</button><button data-next title="下一张">›</button><button id="writeWish">写祝福</button><button id="sendLetter" hidden>送出</button><button data-close>退出祝福</button></div>
+</div>
+<div id="memory" hidden>
+  <figure><img id="photo" alt="回忆照片"><figcaption id="caption"></figcaption></figure>
+  <div class="glass" id="albumBar"><button data-prev title="上一张">‹</button><span id="counter"></span><button data-next title="下一张">›</button><button id="replace">替换</button><button id="remove">移除</button><button data-close title="收起照片">×</button></div>
+</div>
+<input type="file" id="file" multiple hidden accept="image/jpeg,image/png,image/webp">
+<nav id="manual" aria-label="手动操作">
+  <svg class="thread" viewBox="0 0 360 16" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M1 13 Q90 1 172 7 M188 7 Q270 1 359 13" stroke="url(#wire)" stroke-width=".7"/>
+    <use href="#pin" transform="translate(180 7) scale(.85)"/>
+  </svg>
+  <button data-do="palm" title="张掌 · 展开星河"><svg><use href="#palm"/></svg>展开</button>
+  <button data-do="fist" title="握拳 · 聚拢成树"><svg><use href="#fist"/></svg>收拢</button>
+  <button data-do="back" title="翻手 · 搅动飞雪"><svg><use href="#spin"/></svg>搅雪</button>
+  <button data-do="v" title="比 V · 打开或切换祝福"><svg><use href="#v"/></svg>祝福</button>
+  <button data-do="pinch" title="捏合 · 查看照片"><svg><use href="#pinch"/></svg><span id="pinchLabel">照片</span></button>
+  <button data-do="swipe" title="挥手 · 下一页"><svg><use href="#swipe"/></svg>翻页</button>
+</nav>
+<dialog id="info" aria-labelledby="guideTitle">
+<button id="dismiss" aria-label="关闭">×</button><h2 id="guideTitle">圣诞树手势</h2>
+<p>直接点画面下方的手势图标就能操作。</p>
+<footer>
+<button data-do="palm"><svg><use href="#palm"/></svg>张掌展开</button>
+<button data-do="fist"><svg><use href="#fist"/></svg>握拳收拢</button>
+<button data-do="back"><svg><use href="#spin"/></svg>翻手搅雪</button>
+<button data-do="v"><svg><use href="#v"/></svg>比 V 看祝福</button>
+<button data-do="pinch"><svg><use href="#pinch"/></svg>捏合看照片</button>
+<button data-do="swipe"><svg><use href="#swipe"/></svg>挥手翻页</button>
+</footer>
+<p>拖动树身旋转，滚轮或双指缩放。沿中心金环滑动，调整展开程度。长握拳退出照片或祝福。</p>
+<p>点「挂照片」可多选，点「相册」可替换。草稿保存在当前浏览器，生成链接时加密上传，收礼人可另做一棵。</p>
+<div class="keys"><button id="minus" title="缩小">−</button><button id="plus" title="放大">＋</button><button id="pause">暂停飘雪</button><button id="clean">隐藏控件</button><button id="rights">照片与分享</button></div>
+<small>H　隐藏或显示　　F　全屏　　R　复位</small>
+</dialog>
+<button id="music" aria-label="播放音乐" title="播放音乐 · 也可以点树下的礼盒" aria-pressed="false">
+  <span aria-hidden="true"></span>
+</button>
+<span id="songName" hidden aria-live="polite"></span>
+<audio id="carol" src="/bells.mp3" preload="none" loop></audio>
+<span id="importStatus" role="status" hidden></span><button id="give"><svg viewBox="0 0 24 24"><path d="M2 8h20v5H2ZM4 13v8h16v-8M12 8v13M12 8C0 9 6-4 12 8C18-4 24 9 12 8"/></svg>送出这棵树</button>
+<dialog id="policy" aria-labelledby="policyName">
+<form method="dialog"><button aria-label="关闭">×</button></form>
+<h2 id="policyName">照片与分享</h2>
+<p>这是免费的个人圣诞贺卡工具。请只分享有权使用、已获当事人同意的照片。请勿上传私密、侵权、诈骗或其他违法内容。</p>
+<p>草稿保存在当前浏览器。点「生成专属链接」后，浏览器会压缩照片，并将照片和祝福一起加密，上传至 Netlify 云存储，数据可能在境外处理。无须转发、关注、登录或付费即可看礼物。</p>
+<p>完整链接含解密密钥，持有者可查看和转发。云端相册持续保存至撤回或服务停止。撤回会删除云端相册，已另存的副本不受影响。</p>
+<section id="sentArea"><h3>我送出的礼物</h3>
+<p>仅可在原浏览器、原网址管理本次更新后生成的链接。清理浏览器数据会丢失撤回凭证。</p>
+<div id="sentList"></div></section>
+<p id="noticeText" role="status"></p>
+</dialog>
+<dialog id="letter" aria-labelledby="letterTitle">
+  <form method="dialog">
+    <button id="letterClose" aria-label="关闭" type="submit">×</button>
+    <h2 id="letterTitle">写一段祝福</h2>
+    <p>标题显示在卡面，正文显示在树中央。留空沿用默认文字。</p>
+    <label for="cardTitle">标题</label>
+    <input id="cardTitle" maxlength="16" autocomplete="off" autofocus>
+    <div class="noteLine"><label for="words">正文</label><button type="button" id="useTitle">用标题作正文</button></div>
+    <textarea id="words" maxlength="120" rows="4"></textarea>
+    <div class="noteLine"><button type="button" id="defaultWish">恢复默认</button><span id="wordCount"></span></div>
+    <button id="saveWish" type="button">写在这张卡上</button>
+  </form>
+</dialog>
+<dialog id="shareBox" aria-labelledby="giftTitle">
+<button id="cancelGift" aria-label="关闭">×</button><h2 id="giftTitle">送出这棵树</h2>
+<p id="giftText" aria-live="polite"></p>
+<button id="editGift">写祝福</button><details id="giftNote"><summary>照片与分享说明</summary>请选用适合分享、已征得同意的照片。生成链接时，照片和祝福会加密保存到 Netlify 云端，可能在境外处理。收到完整链接的人可以查看和转发。你可以在这个浏览器的「照片与分享」里撤回礼物。</details><button id="generate">生成专属链接</button>
+<button id="backToTree" hidden style="margin:12px auto 0;min-height:34px;color:#ffe0a5">回到树上，后台继续生成</button><div id="linkBox" hidden><input readonly id="giftUrl" aria-label="专属链接"><button id="copyGift">复制链接</button></div>
+</dialog>
+<div id="toast" hidden role="status"></div>
+
+<script defer id="library" src="/three.min.js"></script>
+<script>
+function makeWorld(canvas) {
+const T=THREE, pi=Math.PI, TAU=pi*2, {sin,cos,pow,sqrt}=Math
+let seed=19270
+const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296), jitter=()=>rnd()-.5
+const mix=(a,b,f)=>a+(b-a)*f
+const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})
+const scene=new T.Scene(), camera=new T.OrthographicCamera(-8,8,5,-5,.1,80)
+camera.position.z=30
+let W=16, unit=1, pixel=80, ratio=1, room=1
+function fit(){
+  const w=innerWidth,h=innerHeight
+  ratio=Math.min(2,devicePixelRatio,Math.sqrt(3000000/(w*h)))
+  renderer.setPixelRatio(ratio); renderer.setSize(w,h,false)
+  pixel=h/10; W=w/pixel
+  unit=Math.min(1,W/6.42)
+  room=document.getElementById('hud').offsetTop/h
+  camera.left=-W/2;camera.right=W/2;camera.updateProjectionMatrix()
+}
+fit(); addEventListener('resize',fit)
+function add(o,parent=scene){parent.add(o);return o}
+const group=parent=>add(new T.Group(),parent)
+const stage=group(),tree=group(stage),trimmings=group(stage)
+stage.rotation.x=.17
+const mesh=(g,m,p)=>add(new T.Mesh(g,m),p)
+const solid=(color,opts={})=>new T.MeshPhongMaterial({color,shininess:36,specular:0x383630,...opts})
+const plain=(color,opts={})=>new T.MeshBasicMaterial({color,...opts})
+const lit=(color,emissive,shininess=47)=>solid(color,{emissive,shininess,specular:0x918375})
+const gold=lit(0xecac57,0x6a4516),cream=lit(0xffeabc,0x614021),ruby=lit(0xd43649,0x480814),mint=lit(0x63baae,0x184438)
+const paper=solid(0xe3c592),rose=solid(0xd47e70),white=plain(0xfff5d7),ice=solid(0xc7edfa,{flatShading:true,transparent:true,opacity:.75})
+add(new T.HemisphereLight(0xfff9ee,0x9ccecc,1.74))
+for(const [x,y,z,c,v] of [[-4,7,5,0xffecc4,1.64],[5,2,4,0xfff8e5,.8],[-3,3,-3,0x9de8f5,1.8]]){
+  add(new T.DirectionalLight(c,v)).position.set(x,y,z)
+}
+function paint(w,h,draw){
+  const c=document.createElement('canvas')
+  c.width=w;c.height=h;draw(c.getContext('2d'),w,h)
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;return map
+}
+const haze=paint(128,128,(c,w,h)=>{
+  const g=c.createRadialGradient(64,64,0,64,64,64)
+  for(let [t,a] of [[0,1],[.14,.77],[.32,.36],[.58,.115],[1,0]])g.addColorStop(t,'rgba(255,255,255,'+a+')')
+  c.fillStyle=g;c.fillRect(0,0,w,h)
+})
+function sprite(map,color,width,height,parent,x,y,z,alpha=1,glow=true){
+  const mat=new T.SpriteMaterial({map,color,transparent:true,opacity:alpha,depthWrite:false,blending:glow?T.AdditiveBlending:T.NormalBlending})
+  const obj=add(new T.Sprite(mat),parent);obj.scale.set(width,height,1);obj.position.set(x,y,z);return obj
+}
+function aura(p,x,y,z,d,color=0xffc561,a=.6){return sprite(haze,color,d,d,p,x,y,z,a)}
+const flake=paint(160,160,c=>{
+  c.translate(80,80);c.lineCap='round';c.strokeStyle='white';c.lineWidth=6
+  c.beginPath()
+  for(let j=0;j<6;j++){
+    c.moveTo(0,0);c.lineTo(0,-72)
+    for(let s of [-1,1]) for(let [y,x] of [[21,15],[38,17],[52,11]]){
+      c.moveTo(0,-y);c.lineTo(s*x,-y-x*.94)
+    }
+    c.rotate(pi/3)
+  }
+  c.stroke()
+})
+const spark=paint(128,128,c=>{
+  c.translate(64,64);c.fillStyle='white';c.beginPath()
+  for(let k=0;k<4;k++){c.moveTo(0,0);c.lineTo(0,-64);c.quadraticCurveTo(4,-4,64,0);c.closePath();c.rotate(pi/2)}c.fill()
+})
+const snow=[]
+for(let i=0;i<49;i++){
+  const size=.09+pow(rnd(),2)*.42
+  const x=jitter(),front=rnd()<.22
+  const s=sprite(flake,0xe1fbff,size,size,scene,x*W,0,front?5:-6,.09+rnd()*.21)
+  snow.push({s,x,y:rnd()*11,v:.22+rnd()*.27,a:rnd()*TAU,k:.24+rnd()*.8,size})
+}
+function field(positions,colors,sizes,sky){
+  const geo=new T.BufferGeometry()
+  for(const [key,a,n] of [['position',positions,3],['tint',colors,3],['size',sizes,1]]) geo.setAttribute(key,new T.Float32BufferAttribute(a,n))
+  const uniforms={spread:{value:0},t:{value:0},px:{value:1},intensity:{value:1},stir:{value:0},width:{value:16}}
+  const m=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,premultipliedAlpha:true,
+    vertexShader:`attribute float size;attribute vec3 tint;varying vec3 v;uniform float t,px,width,intensity,stir,spread;
+    void main(){vec3 p=position;float a=p.x*31.+p.y*22.+p.z*13.;
+    ${sky?'p.x=p.x*width+.12*sin(t*.48+a);p.y=mod(p.y-t*(.09+.045*sin(a))+5.1,10.2)-5.1;float f=stir*(.3+.26*cos(a))*max(0.,1.-length(p.xy)*.065);p.xy=mat2(cos(f),sin(f),-sin(f),cos(f))*p.xy;':'p+=vec3(sin(a+t*.32),cos(a*3.1+t*.55),cos(a*4.42+t*.46))*(.22+.42*sin(a*5.3))*spread;'}
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+    gl_PointSize=max(1.35,size*px*(1.+spread*.23));
+    v=tint*(.67+.33*sin(a+t*(1.5+sin(a))))*intensity;}`,
+    fragmentShader:`varying vec3 v;void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;
+      float falloff=(1.-smoothstep(0.,.34,d))+.36*pow(1.-d,2.);gl_FragColor=vec4(v*falloff,0.);}`})
+  const obj=add(new T.Points(geo,m),sky?scene:tree);obj.frustumCulled=false;return uniforms
+}
+const stars=[],stints=[],ssizes=[]
+for(let i=0;i<2700;i++){
+  stars.push(jitter(),jitter()*10.2,rnd()<.12?4.8:-6)
+  const n=.33+.75*rnd();stints.push(.9*n,n,n*.97);ssizes.push(.024+pow(rnd(),4)*.117)
+}
+const sky=field(stars,stints,ssizes,true)
+// A full fir made from layered boughs, each with lateral shoots and individual tapered needles.
+const needles=[],shades=[],dots=[],lights=[],radii=[]
+for(let row=0;row<24;row++){
+  let f=row/23, N=12+Math.floor(24*f)
+  for(let b=0;b<N;b++){
+    let a=(b+rnd()*.7)*TAU/N+row*2.4, X=sin(a),Z=cos(a)
+    const len=(.068+f*2.00)*(.88+.22*rnd()), base=2.91-f*5.67+jitter()*.16
+    const lum=(.55+.54*rnd())*(.95+.18*cos(a+1))
+    for(let j=0;j<24;j++){
+      let u=.2+.79*rnd(), v=jitter()*(.5+.36*f)*(1.18-u*.82)
+      let x=X*len*u+Z*v,y=base-(.22+f*.28)*u+.21*pow(u,5)+jitter()*.22,z=Z*len*u-X*v
+      let dir=a+v*2.6+jitter()*.55,dx=sin(dir),dz=cos(dir),up=rnd()*.18-.054
+      let frost=rnd()>.91&&u>.62
+      for(let k=0;k<9;k++){
+        const d=rnd()*.22,q=jitter()*.135,xx=x+d*dx+q*dz,yy=y+d*up*5+jitter()*.12,zz=z+d*dz-q*dx
+        const ang=dir+jitter()*2.8, l=.045+.125*rnd(),t=.008+rnd()*.018
+        const tx=xx+l*sin(ang),ty=yy+(rnd()-.28)*.158,tz=zz+l*cos(ang)
+        needles.push(xx-t*dz,yy-t,zz+t*dx,xx+t*dz,yy+t,zz-t*dx,tx,ty,tz)
+        let m=lum*(.038+pow(rnd(),3)*.47)*(.2+.8*u)
+        const snowcap=frost&&k%2===0||rnd()<.044
+        const R=snowcap?.66:m*.114,G=snowcap?.86:m,B=snowcap?.8:m*(.4+.42*rnd())
+        for(let p of [.29,.54,1.28])shades.push(R*p,G*p,B*p)
+        if(rnd()<.034){
+          dots.push(tx,ty,tz);let g=rnd();lights.push(g>.6?1.35:.6,.9,g>.6?.4:.8);radii.push(.025+.086*rnd())
+        }
+      }
+    }
+  }
+}
+const pine=new T.BufferGeometry()
+pine.setAttribute('position',new T.Float32BufferAttribute(needles,3))
+pine.setAttribute('color',new T.Float32BufferAttribute(shades,3))
+const centers=new Float32Array(needles.length)
+for(let i=0;i<centers.length;i+=9){
+  for(let j=0;j<9;j++) centers[i+j]=needles[i+j%3]
+}
+pine.setAttribute('root',new T.BufferAttribute(centers,3))
+const pineMat=plain(0xffffff,{vertexColors:true,side:T.DoubleSide})
+const scatter={value:0},wind={value:0}
+pineMat.onBeforeCompile=shader=>{
+  shader.uniforms.uExpand=scatter; shader.uniforms.uClock=wind
+  shader.vertexShader='attribute vec3 root; uniform float uExpand, uClock;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    float a=dot(root,vec3(71.0,64.0,57.0));
+    float u=fract(a*3.13);
+    float d=uExpand*u*u;
+    vec3 transformed=root+(position-root)*(1.-uExpand*(.48+.41*u));
+    vec3 drift=vec3(cos(a+uClock*.33),sin(a*3.1+uClock*.62),sin(a+uClock*.33));
+    transformed+=drift*(d*.76+uExpand*.12);
+    vColor.rgb*=1.+uExpand*(.38+u);
+  `)
+}
+mesh(pine,pineMat,tree)
+const flecks=field(dots,lights,radii,false)
+const sphere=new T.SphereGeometry(1,24,16),cube=new T.BoxGeometry(),gem=new T.OctahedronGeometry(1)
+const trim=new T.CylinderGeometry(.26,.29,.31,16)
+function part(p,g,m,x,y,z,sx=1,sy=sx,sz=sx){
+  let o=mesh(g,m,p);o.position.set(x,y,z);o.scale.set(sx,sy,sz);return o
+}
+function star(p,d,top){
+  let pts=[],colors=[]
+  for(let k=0;k<10;k++){
+    let ang=k*pi/5,r=k%2?.45:1
+    pts.push([sin(ang)*r,cos(ang)*r,0])
+  }
+  let g=new T.BufferGeometry(),pos=[]
+  for(let k=0;k<10;k++){
+    pos.push(0,0,.36,...pts[k],...pts[(k+1)%10])
+    const c=new T.Color(['#ffefb0','#eaa244','#ffdb8a','#f0ad44'][k%4])
+    colors.push(1,.87,.47,...c.toArray(),...c.toArray())
+  }
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  part(p,g,plain(0xffffff,{side:T.DoubleSide,vertexColors:true}),0,0,0,d)
+  if(top){
+    let path=new T.Shape(pts.map(q=>new T.Vector2(q[0],q[1])))
+    part(p,new T.ShapeGeometry(path),white,0,0,-.006,d*1.105)
+    aura(p,0,0,-.04,d*5.5,0xffcb73,.66)
+    aura(p,0,0,.17,d*2.4,0xffc054,.2)
+  }
+}
+const crown=group(tree);crown.position.y=3.48;star(crown,.416,true)
+const glint=sprite(spark,0xfff8d8,.26,.32,crown,.12,.118,.095)
+const lightPoints=[]
+for(let i=0;i<177;i++){
+  const f=.048+.92*rnd(),a=rnd()*TAU,d=.28+2.157*f
+  const x=d*sin(a),y=2.94-5.9*f,z=d*cos(a)
+  const o=group(tree);o.position.set(x,y,z)
+  aura(o,0,0,0,.33+rnd()*.38,0xffb851,.57)
+  if(i%5===0)sprite(spark,0xffefb0,.19,.19,o,0,0,.01)
+  else part(o,sphere,white,0,0,0,.014+rnd()*.014)
+  lightPoints.push(o)
+}
+// A swept, cambered ribbon. Both rolled edges and the reverse of the fabric have their own normals.
+function silkMaterial(gilt){
+  return new T.ShaderMaterial({
+    uniforms:{gilded:{value:gilt?1:0}},side:T.DoubleSide,
+    vertexShader:`
+    varying vec3 n, warp;
+    varying vec2 cloth;
+    attribute vec3 thread;
+    void main(){
+      cloth=uv; n=normalMatrix*normal; warp=normalMatrix*thread;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    }`,
+    fragmentShader:`
+    varying vec3 n, warp;
+    varying vec2 cloth;
+    uniform float gilded;
+    float lobe(vec3 N,vec3 S,vec3 L,float power){
+      vec3 H=normalize(L+vec3(0.,0.,1.));
+      float along=dot(H,S);
+      float crosswise=dot(H,normalize(cross(N,S)));
+      return exp(-power*(along*along*1.85+crosswise*crosswise*.28))*smoothstep(.1,.65,dot(N,H));
+    }
+    void main(){
+      vec3 N=normalize(n), S=normalize(warp);
+      if(N.z<0.)N=-N;
+      float v=abs(cloth.y), u=cloth.x;
+      float aa=clamp(fwidth(cloth.y)*.44,.005,.13);
+      float hem=smoothstep(.89-aa,.89+aa,v);
+      float stitch=1.-smoothstep(.015,.025+aa,abs(v-.765));
+      float gold=max(gilded,hem+.67*stitch);
+      vec3 L=normalize(vec3(-.68,.74,.55)), R=normalize(vec3(.83,.27,.46));
+      float diff=.078+.66*max(0.,dot(N,L))+.31*max(0.,dot(N,R));
+      float sheen=.115+.88*pow(1.-N.z,3.);
+      float strand=.024*sin(v*82.)/(1.+fwidth(v)*55.);
+      float fold=(.87+.13*sin(7.*u+.75*sin(u*2.7)))*(.9+.1*cos(v*7.-u*2.4));
+      vec3 color=mix(vec3(.59,.003,.022),vec3(1.,.58,.21),gold);
+      vec3 shine=mix(vec3(1.,.33,.29),vec3(1.,.89,.58),gold);
+      float highlight=lobe(N,S,L,17.)*.74+lobe(N,S,R,29.)*.84;
+      float glint=lobe(N,S,L,95.)+lobe(N,S,R,130.);
+      float bevel=1.-.3*(1.-smoothstep(.01,.14,abs(v-.875)));
+      vec3 result=color*(diff+sheen*.39+strand)*fold*bevel;
+      result+=shine*(highlight*.73+glint*.44+sheen*.12)*mix(.58,1.38,gold);
+      result+=vec3(.8,.61,.24)*hem*.18;
+      gl_FragColor=vec4(result,1.);
+      #include <colorspace_fragment>
+    }`
+  })
+}
+const wine=silkMaterial(false),champagne=silkMaterial(true)
+function fabric(parent,material,steps,profile){
+  const geom=new T.BufferGeometry(),indices=[]
+  const cols=profile.length, count=(steps+1)*cols
+  function buffer(name,dim){
+    const attr=new T.BufferAttribute(new Float32Array(count*dim),dim)
+    geom.setAttribute(name,attr);return attr
+  }
+  const pos=buffer('position',3),norm=buffer('normal',3),dir=buffer('thread',3),uv=buffer('uv',2)
+  for(let i=0;i<steps;i++)for(let j=0;j<cols;j++){
+    const a=i*cols+j,b=i*cols+(j+1)%cols
+    indices.push(a,a+cols,b,b,a+cols,b+cols)
+  }
+  geom.setIndex(indices)
+  mesh(geom,material,parent).frustumCulled=false
+  const tangent=new T.Vector3(),side=new T.Vector3(),face=new T.Vector3(),p=new T.Vector3()
+  return (path,roll,width,up)=>{
+    let dist=0
+    for(let i=0;i<=steps;i++){
+      const u=i/steps,center=path[i]
+      if(i)dist+=path[i-1].distanceTo(center)
+      tangent.subVectors(path[Math.min(steps,i+1)],path[Math.max(i-1,0)]).normalize()
+      side.copy(up).addScaledVector(tangent,-up.dot(tangent)).normalize().applyAxisAngle(tangent,roll(u))
+      face.crossVectors(tangent,side)
+      const w=width(u)
+      for(let j=0;j<cols;j++){
+        const k=i*cols+j, [v,d]=profile[j]
+        const prev=profile[(j+cols-1)%cols], next=profile[(j+1)%cols]
+        p.copy(center).addScaledVector(side,v*w).addScaledVector(face,d*w)
+        pos.setXYZ(k,p.x,p.y,p.z)
+        p.copy(face).multiplyScalar(next[0]-prev[0]).addScaledVector(side,prev[1]-next[1]).normalize()
+        norm.setXYZ(k,p.x,p.y,p.z)
+        dir.setXYZ(k,tangent.x,tangent.y,tangent.z)
+        uv.setXY(k,dist,v)
+      }
+    }
+    pos.needsUpdate=norm.needsUpdate=dir.needsUpdate=uv.needsUpdate=true
+  }
+}
+const rim=[[-1,-.01],[-.983,.053],[-.94,.074],[-.88,.038],[-.79,.048],[-.6,.119],[-.38,.148],[-.18,.142],[0,.13],[.27,.142],[.54,.11],[.79,.048],[.88,.038],[.94,.074],[.983,.053],[1,-.01]]
+const clothProfile=rim.concat(rim.slice(1,-1).reverse().map(([v,h])=>[v,h-.065]))
+const upAxis=new T.Vector3(0,1,0)
+const ribbons=[wine,champagne].map((material,lane)=>{
+  const steps=410, path=Array.from({length:steps+1},()=>new T.Vector3())
+  const sew=fabric(stage,material,steps,clothProfile)
+  return (t,e,spin,turn)=>{
+    const clock=t*.42
+    for(let i=0;i<=steps;i++){
+      const u=i/steps
+      const b=TAU*(3.21*u-.535)+.10*sin(14*u)
+      const a=b+turn+spin+e*(lane*2.3-u*(lane?5.3:9.35))
+      const billow=.113*sin(b*2.26+.33)+.06*sin(b*4.61+lane)
+      const radius=.255+2.34*u+billow*(.30+.42*u)+.101*lane-.25*Math.max(0,1-14*u)-.77*pow(Math.max(0,(u-.9)*10),1.55)
+      const r=mix(radius,2.24+u*2.61+.37*sin(2.27*b+lane),e)
+      const drape=.132*sin(1.55*b+.22)+.124*cos(2.34*b-.7)+.082*sin(b*.77)
+      const y=mix(2.94-5.84*u+drape*(.38+.69*u)+lane*(.30+.16*cos(2.19*b)-.055*sin(b*3.1))*Math.min(1,u*7),2.25-4.87*u+sin(a+lane*2.3)*(.48+u*.62),e)
+      path[i].set(r*sin(a),y,r*cos(a))
+    }
+    sew(path,u=>{
+      const b=TAU*(3.21*u-.535)
+      return .49*sin(b*1.45+lane)+.4*sin(b*2.87+lane*2)+.24*cos(b*4.7)+
+           .16*sin(b*1.7+clock)+.93*pow(.5+.5*cos(b*2.45-.45),5)+e*.63*sin(b*2.2+clock)
+    },u=>(lane?.057:.14)*(.65+.6*sqrt(u))*(1-.42*e)*Math.min(1,u*16,(1-u)*25),upAxis)
+  }
+})
+// A separate, fine garland hangs in scallops just outside the satin.
+const chain=new T.Group()
+stage.add(chain)
+const pearls=new T.InstancedMesh(new T.SphereGeometry(1,9,7),gold,196)
+const pearlPos=new T.Matrix4(),strand=new T.BufferGeometry(),threadPos=new T.BufferAttribute(new Float32Array(196*3),3)
+strand.setAttribute('position',threadPos)
+add(new T.Line(strand,new T.LineBasicMaterial({color:0xffda94,transparent:true,opacity:.65})),chain).frustumCulled=false
+add(pearls,chain).frustumCulled=false
+ribbons.push((t,e,spin,turn)=>{
+  for(let i=0;i<196;i++){
+    const u=i/195,b=TAU*(u*3.21-.535),a=b+turn+spin-e*(u*7.93+3.51)
+    const r=mix(.33+u*2.34+.062*cos(2*b)-.63*pow(Math.max(0,(u-.91)*11),1.5),2.4+2.1*u+.41*sin(b),e)
+    const y=mix(2.67-u*5.78-.2*sin(b*2.21)+.08*cos(4*b),2.4-u*5.13+sin(a)*.78,e)
+    let x=r*sin(a),z=r*cos(a),s=(i%4===0?.048:.027)*(.8+.27*u)
+    pearlPos.makeScale(s,s,s).setPosition(x,y,z)
+    pearls.setMatrixAt(i,pearlPos);threadPos.setXYZ(i,x,y,z)
+  }
+  pearls.instanceMatrix.needsUpdate=threadPos.needsUpdate=true
+})
+
+const bellGeo=new T.LatheGeometry([[.04,.66],[.26,.57],[.37,.42],[.43,.17],[.48,-.27],[.69,-.54],[.7,-.62],[.55,-.61],[.31,-.43],[.12,-.22]].map(a=>new T.Vector2(...a)),24)
+// The loops fold back on themselves at the knot. Reuse each sewn shape across the gifts.
+function tie(material){
+  const base=new T.Group()
+  for(const sign of [-1,1]){
+    const curve=(pts,steps,roll,width,axis)=>{
+      const path=new T.CatmullRomCurve3(pts.map(([x,y,z])=>new T.Vector3(x*sign,y,z))).getPoints(steps)
+      fabric(base,material,steps,clothProfile)(path,roll,width,axis)
+    }
+    curve([[.02,.02,.03],[.34,.21,.02],[.69,.31,-.08],[.78,.16,-.18],[.69,.02,-.22],[.47,-.016,-.16],[.02,-.025,0]],
+      22,u=>sign*(.3+u*1.78),u=>.07+.129*sin(u*pi),new T.Vector3(0,0,1))
+    curve([[0,0,-.02],[.12,-.19,0],[.24,-.36,-.085],[.34,-.57,-.045],[.5,-.69,.095]],
+      14,u=>sign*(.45-.75*sin(u*5)),u=>.09+.035*u,new T.Vector3(1,0,0))
+  }
+  part(base,sphere,material===wine?ruby:gold,0,0,.044,.167,.145,.15)
+  return base
+}
+const bows=[tie(wine),tie(champagne)]
+function bow(p,m){p.add(bows[m===rose||m===ruby?0:1].clone())}
+
+const parcels=[]
+function gift(p,m,strap){
+  const base=group(p),lid=group(p)
+  part(base,cube,m,0,-.06,0,.95,.72,.95)
+  part(base,cube,strap,0,-.06,0,.961,.72,.142)
+  part(base,cube,strap,0,-.06,0,.142,.72,.961)
+  lid.position.y=.39
+  part(lid,cube,m,0,0,0,1,.19,1)
+  part(lid,cube,strap,0,0,0,1.012,.20,.142)
+  part(lid,cube,strap,0,0,0,.142,.21,1.012)
+  const knot=group(lid);bow(knot,strap);knot.position.y=.16;knot.scale.set(.63,.51,.53)
+  parcels.push({p,m,strap,base,lid,start:null})
+}
+// Two complementary paper fragments per wall, cut along the same broken seam.
+function tear(side){
+  const outline=new T.Shape()
+  outline.moveTo(side*.475,-.36)
+  for(const [x,y] of [[-.19,-.36],[-.32,-.13],[-.175,-.07],[-.285,.08],[-.13,.23],[-.21,.36]])outline.lineTo(x,y)
+  outline.lineTo(side*.475,.36);outline.closePath()
+  return new T.ExtrudeGeometry(outline,{depth:.024,bevelEnabled:false})
+}
+const torn=[tear(-1),tear(1)]
+const musicMarks=['♪','♫'].map(mark=>paint(128,128,ctx=>{
+  ctx.textAlign='center';ctx.textBaseline='middle'
+  ctx.shadowColor='#ffa32b';ctx.shadowBlur=10
+  ctx.fillStyle='#fff2b2';ctx.font='bold 94px Georgia,serif'
+  ctx.fillText(mark,64,65)
+}))
+function prepareBox(b){
+  const pieces=group(b.p)
+  b.pieces=pieces;b.walls=[];b.stars=[]
+  b.notes=Array.from({length:5},(_,i)=>sprite(musicMarks[i%2],0xffefaa,1,1,pieces,0,0,0,0,false))
+  part(pieces,cube,b.m,0,-.407,0,.94,.026,.94)
+  for(let j=0;j<4;j++){
+    const wall=group(pieces)
+    wall.rotation.y=j*pi/2
+    for(let i=0;i<2;i++){
+      const flap=group(wall)
+      part(flap,torn[i],b.m,0,.36,0)
+      if(i)part(flap,cube,b.strap,0,.36,.025,.142,.72,.009)
+      b.walls.push(flap)
+    }
+  }
+  b.light=aura(pieces,0,.36,.14,3.7,0xffc051,0)
+  for(let i=0;i<23;i++){
+    const star=sprite(i%3?spark:haze,i%4?0xffdf89:0xfffce5,1,1,pieces,0,0,0,0)
+    b.stars.push(star)
+  }
+}
+const gentle=matchMedia('(prefers-reduced-motion: reduce)')
+function openBox(x,y){
+  const cursor=new T.Vector2(x/innerWidth*2-1,1-y/innerHeight*2)
+  const ray=new T.Raycaster()
+  ray.setFromCamera(cursor,camera)
+  let choice,nearest=Infinity,padded,pad=24
+  for(const b of parcels){
+    if(!b.p.visible)continue
+    const hit=ray.intersectObjects(b.base.visible?[b.base,b.lid]:[b.pieces,b.lid],true).find(h=>h.object.isMesh)
+    if(hit&&hit.distance<nearest){choice=b;nearest=hit.distance}
+    const center=b.p.getWorldPosition(new T.Vector3()).project(camera)
+    const d=Math.hypot((center.x-cursor.x)*innerWidth/2,(center.y-cursor.y)*innerHeight/2)
+    if(d<pad){padded=b;pad=d}
+  }
+  const b=choice||padded
+  if(!b)return false
+  playMusic(parcels.indexOf(b))
+  if(b.start===null){
+    if(!b.pieces)prepareBox(b)
+    b.start=performance.now()
+  }
+  return true
+}
+function animateBoxes(){
+  const now=performance.now()
+  for(const b of parcels){
+    if(b.start===null)continue
+    const age=(now-b.start)/1000
+    const {base,lid,pieces,light}=b
+    if(age>=4.4){
+      b.start=null;pieces.visible=false;base.visible=true
+      lid.position.set(0,.39,0);lid.rotation.set(0,0,0)
+      continue
+    }
+    const close=Math.min(1,Math.max(0,(age-3.45)/.95))
+    const stay=1-close*close*(3-2*close)
+    const rise=Math.min(age/.65,1)
+    const out=(1-(1-rise)**3)*stay
+    const arc=4*rise*(1-rise)
+    const reduced=gentle.matches
+    pieces.visible=true;base.visible=reduced
+    light.material.opacity=(.35+.53*arc+.09*sin(age*4))*stay
+    if(reduced){
+      lid.position.set(0,.39,0);lid.rotation.set(0,0,0)
+      for(const group of [b.walls,b.stars,b.notes])for(const o of group)o.visible=false
+      continue
+    }
+    b.notes.forEach((note,i)=>{
+      const u=(age-.12-i*.44)/1.85
+      note.visible=u>0&&u<1
+      if(!note.visible)return
+      note.position.set((i%2?1:-1)*(.32+u*1.08)+.24*sin(u*6+i),.18+u*3.35,.47+.42*sin(u*3+i))
+      note.material.opacity=Math.min(1,5*u,3*(1-u))*stay
+      note.material.rotation=.24*sin(i+u*7)
+      note.scale.setScalar(.48+.25*sin(pi*u))
+    })
+    lid.position.set(.64*out,.39+out*(1.32+.07*sin(age*4))+.84*arc,-.18*out)
+    lid.rotation.set(-.38*out,-1.2*out,-.46*out-.32*arc)
+    b.walls.forEach((o,i)=>{
+      o.visible=true
+      const side=i%2?1:-1
+      const u=Math.min(1,Math.max(0,(age-.05-(i%3)*.027)/(.56+.04*(i%4))))
+      const r=(1-(1-u)**2)*stay
+      o.position.set(side*(.15+.12*(i%3))*r,-.42+4*u*(1-u)*(.32+.16*(i%3))*stay,.45+(.21+.08*(i%4))*r)
+      o.rotation.set((1.23+.05*(i%5))*r,.33*side*r,.28*side*r)
+    })
+    b.stars.forEach((s,i)=>{
+      const u=Math.max(0,(age-(i%6)*.055)/(1.5+i%5*.31))
+      const angle=i*2.4,r=(.5+(i%7)*.24)*Math.sin(Math.min(1,u)*pi*.66)
+      s.visible=u>0&&u<1
+      if(!s.visible)return
+      s.position.set(r*cos(angle),.21+u*(5.8+(i%4)*.5)-4.8*u*u,r*sin(angle))
+      s.material.opacity=Math.max(0,1-u)*Math.min(1,10*u)*(.7+.3*sin(i+age*10))
+      s.scale.setScalar((i%3?.36:.17)*(.8+.3*sin(age*7+i)))
+    })
+  }
+}
+const stripe=paint(512,64,c=>{
+  c.fillStyle='#fffbec';c.fillRect(0,0,512,64);c.transform(0,1,1,0,0,0);c.fillStyle='#ce2436'
+  for(let i=-2;i<14;i++){c.beginPath();c.moveTo(0,i*40);c.lineTo(64,i*40+40);c.lineTo(64,i*40+60);c.lineTo(0,i*40+20);c.fill()}
+})
+const caneGeo=new T.TubeGeometry(new T.CatmullRomCurve3([[0,-.9,0],[0,-.44,0],[0,.3,0],[.03,.6,0],[.2,.76,0],[.406,.75,0],[.56,.59,0],[.575,.37,0]].map(v=>new T.Vector3(...v))),48,.091,10,false)
+const candy=solid(0xffffff,{map:stripe})
+const ornaments=[]
+for(let i=0;i<116;i++){
+  const o=group(trimmings),type=(i*7+Math.floor(i/13)*3)%13, f=.082+.855*pow((i+.4)/116,.75),a=i*2.39996
+  let s=.105+rnd()*.115,rad=.29+f*2.17, y=2.95-5.83*f
+  const mat=[gold,ruby,cream,mint,cream,cream,ruby][i%7]
+  if(type===0){star(o,.94,false);s+=.03}
+  else if(type===1){mesh(caneGeo,candy,o);s=.348}
+  else if(type===2){bow(o,i%2?cream:rose);s=.387}
+  else if(type===3){mesh(bellGeo,gold,o);part(o,sphere,gold,0,-.6,0,.165);part(o,trim,cream,0,.68,0,.55);s=.275}
+  else if(type===4){sprite(flake,0xfff7e1,1.85,1.85,o,0,0,0,.97);s=.255}
+  else if(type===5){part(o,gem,ice,0,0,0,.66,1.26,.61)}
+  else {
+    part(o,sphere,mat,0,0,0,.87)
+    part(o,trim,gold,0,.89,0)
+    part(o,sphere,white,-.32,.47,.642,.105,.083,.068)
+    if(i%3===0)aura(o,0,0,.05,3.3,0xffda90,.42)
+  }
+  const phi=(a/TAU+.535)/3.21
+  const slot=phi+Math.round((f-phi)*3.21)/3.21
+  const az=TAU*(slot*3.21-.535)
+  const band=2.94-5.84*slot+(.132*sin(1.55*az+.22)+.124*cos(2.34*az-.7)+.082*sin(az*.77))*(.38+.69*slot)
+  if (Math.abs(band-y)<s+.17) {
+    y=band+(y>band?1:-1)*(s+.18)
+    rad=.27+2.18*(2.95-y)/5.83
+  }
+  ornaments.push({o,s,f,a,y,rad,k:i,j:jitter(),u:rnd(),v:rnd()})
+}
+for(let i=0;i<8;i++){
+  let o=group(trimmings),a=i*TAU/8+.04
+  gift(o,[ruby,mint,paper,ruby,mint,ruby,paper,paper][i],[paper,cream,rose,paper][i%4])
+  ornaments.push({o,s:i%2?.61:.68,f:1,a,y:-3.22,rad:2.45,k:116+i,j:jitter(),u:rnd(),v:rnd(),gift:true})
+}
+const orbit=group(stage),tracks=[]
+for(let i=0;i<6;i++){
+  const pts=[]
+  for(let j=0;j<=144;j++)pts.push(new T.Vector3(sin(j*TAU/144),0,cos(j*TAU/144)))
+  const mat=new T.LineBasicMaterial({color:0xffe2ac,transparent:true,depthWrite:false})
+  tracks.push(add(new T.Line(new T.BufferGeometry().setFromPoints(pts),mat),orbit))
+}
+const pool=sprite(haze,0xe3bf79,8.4,1.45,stage,0,-3.41,.4,.53)
+const fog=paint(512,200,(ctx,w,h)=>{
+  const data=ctx.createImageData(w,h)
+  let points=Array.from({length:65536},rnd)
+  const n=(a,b)=>points[(a&255)+((b&255)<<8)]
+  function noise(x,y){
+    let a=Math.floor(x),b=Math.floor(y)
+    x-=a;y-=b;x=x*x*(3-2*x);y=y*y*(3-2*y)
+    return mix(mix(n(a,b),n(a+1,b),x),mix(n(a,b+1),n(a+1,b+1),x),y)
+  }
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const r=(i/w-.5)**2+(j/h-.5)**2
+    let z=0
+    for(let k=1;k<=32;k*=2)z+=noise(i/56*k,j/59*k)/pow(k,.76)
+    let a=pow(Math.max(0,1-4*r),2)*Math.max(0,z-.49)*190
+    data.data.set([220,241,221,a],(i+w*j)*4)
+  }
+  ctx.putImageData(data,0,0)
+})
+const veil=sprite(fog,0xfaf4c6,10.7,1.61,stage,0,-3.31,2.85,.39)
+const hazeSky=sprite(fog,0xdbffed,17,10,scene,0,.5,-9,.125)
+const motes=[]
+for(let i=0;i<54;i++){
+  const r=rnd()*.8+.15
+  const o=sprite(haze,i%3?0xc9e4db:0xffdeac,r*1.85,r,stage,0,0,0,.13)
+  motes.push(o)
+}
+const words=['MAGIC','JOY','MEMORIES','LOVE','CHRISTMAS'].map((w,i)=>{
+  const map=paint(360,82,c=>{c.fillStyle='#fff5cd';c.font='52px Georgia';c.textAlign='center';c.fillText(w,180,60)})
+  const o=sprite(map,0xfff1dd,1.88,.425,stage,0,0,0,0)
+  return o
+})
+const photos=[],photoGeo=new T.PlaneGeometry(1,1)
+function setAlbum(album){
+  for(let i=photos.length-1;i>=0;i--){
+    const p=photos[i]
+    if(album[i]===p.userData.item)continue
+    trimmings.remove(p);p.material.map.dispose();p.material.dispose()
+    photos[i]=null
+  }
+  photos.length=album.length
+  for(let i=0;i<album.length;i++){
+    if(photos[i])continue
+    const map=paint(384,310,c=>{
+      c.fillStyle='#fff2d2';c.fillRect(0,0,384,310)
+      let pic=album[i].image,r=Math.max(354/pic.width,257/pic.height)
+      c.save();c.beginPath();c.rect(15,15,354,257);c.clip()
+      c.drawImage(pic,192-r*pic.width*.5,143-r*pic.height*.5,pic.width*r,pic.height*r);c.restore()
+      c.strokeStyle='#be9c61';c.lineWidth=3;c.strokeRect(5,5,374,300)
+    })
+    const o=mesh(photoGeo,plain(0xffffff,{map,side:T.DoubleSide}),trimmings);o.userData.index=i
+    o.userData.item=album[i];photos[i]=o
+  }
+}
+function hit(x,y){
+  const r=new T.Raycaster();r.setFromCamera(new T.Vector2(2*x/innerWidth-1,1-2*y/innerHeight),camera)
+  return r.intersectObjects(photos).find(i=>i.point.z>-.03)?.object.userData.index
+}
+const slots=[[-.52,.55],[.5,.34],[.87,.69],[-.8,.86],[2.65,.28],[3.8,.45],[2.1,.59],[3.25,.82],[4.1,.75]]
+const spread=[[-.28,.15],[.17,-.12],[-.35,-.04],[.29,.28],[-.29,.33],[.2,.18],[.35,.16],[-.34,-.23],[.052,-.155]]
+let orbitAngle=0,previousSwirl=0,lift=0,offsetX=0
+function draw(t,dt,e,g,angle,swirl,zoom,menu){
+  const advance=swirl-previousSwirl
+  previousSwirl=swirl
+  if(e>.985)orbitAngle+=(advance+dt*.18)
+  else if(e<.001)orbitAngle=0
+  else orbitAngle=Math.atan2(sin(orbitAngle),cos(orbitAngle))*Math.pow(.018,dt*(1-e))+advance*e
+  const pace=unit*zoom*1.051, mobile=W<8
+  const adjust=dt?1-Math.exp(-dt*10):1
+  lift+=((menu&&W<9?1:0)-lift)*adjust
+  offsetX+=((menu&&W>=9?Math.min(1.8,Math.max(0,7.54-W/2)):0)-offsetX)*adjust
+  stage.position.x=-offsetX
+  stage.scale.setScalar(pace*mix(1,Math.min(1,room*1.08/unit),lift))
+  stage.position.y=mix(mobile?.16:-.01,5*(1-room),lift)
+  tree.rotation.y=angle;tree.scale.setScalar(1-.193*e-.105*g)
+  crown.rotation.y=-angle;glint.scale.setScalar(.205+sin(3.3*t)*.105)
+  trimmings.rotation.y=0
+  for(let i=0;i<lightPoints.length;i++){
+    let b=.83+.33*sin(t*(i%4+1)+i*2)
+    lightPoints[i].scale.setScalar(b)
+  }
+  scatter.value=flecks.spread.value=e;wind.value=t;sky.intensity.value=.69;sky.t.value=flecks.t.value=t;sky.width.value=W;sky.stir.value=swirl
+  sky.px.value=pixel*ratio;flecks.px.value=pixel*pace*ratio;flecks.intensity.value=.84+e*.04
+  for(const b of snow){
+    let y=5.5-(b.y+t*b.v)%11,x=b.x*W+sin(t*.46+b.a)*.46,s=swirl*b.k*.44
+    b.s.position.x=x*cos(s)-y*sin(s)
+    b.s.position.y=x*sin(s)+y*cos(s)
+    b.s.material.rotation=b.a+t*.28+s*3
+    b.s.scale.x=b.size*(.4+.6*Math.abs(cos(b.a+t*.66)))
+  }
+  for(const r of ribbons)r(t,e,orbitAngle,angle)
+  let ax=Math.min(W/pace*.462,10.4),ay=3.55/pace
+  for(const b of ornaments){
+    let {o,s,a,y,rad,k,j,u,v,gift}=b
+    let A=a+t*.043+angle+swirl,depth=cos(A),x=sin(A)*ax*(.5+.52*u),fy=(v-.5)*ay*1.87
+    if(Math.abs(x)<ax*.2&&fy>ay*.49)fy-=2.2
+    if(gift){
+      let i=k-116
+      fy=-ay*[.42,.51,.71,.7,.87,.85,.64,.34][i]+.14*sin(A)
+      x=(i%2?-1:1)*ax*([.93,.91,.78,.59,.56,.75,.39,.52][i]+sin(A)*.035)
+    }
+    let z=mix(rad*cos(a+angle),depth*(1.8+u*2),e)
+    o.position.set(mix(rad*sin(a+angle),x,e),mix(y,fy+.155*sin(k+t*.8)+z*.135,e),z)
+    o.rotation.set(e*sin(A+t*.47)*.35,gift?a+.34+angle+t*.27*e:sin(a+t*.5)*(.31+.53*e)+.62*sin(a+angle)*(1-e),j*(gift?.06:1.12)+e*sin(A+t*.63)*.48)
+    const sz=s*(1+e*(gift?-.17+u*.32:-.04+.57*depth+.55*u))*(1-g)
+    o.visible=sz>.001;o.scale.setScalar(sz)
+  }
+  for(let i=0;i<photos.length;i++){
+    const p=photos[i], [a,f]=slots[i]||[i*2.4,.15+.79*((i*.618)%1)]
+    const [u,v]=spread[i]||[.4*sin(2.4*i),.31*cos(2.4*i)]
+    let r=.58+2.43*f,z=mix(cos(a+angle)*r,3.72+sin(i+t*.3+angle+swirl)*.45,e)
+    let dx=(mobile?u*1.04:u)*Math.min(19,W/pace),dy=v*8.8/pace
+    p.position.set(mix(sin(a+angle)*r,dx+.34*sin(t*.44+i+swirl+angle),e),mix(2.95-5.83*f,dy+z*.17+sin(t*.65+i+swirl)*.16,e),z)
+    p.rotation.set(-.15+.13*sin(i+t*.4),.27*sin(a)+.15*e*cos(i+t)+.32*e*sin(swirl*2),.11*sin(i*2.4-1.5+t*.41))
+    let w=(.73+e*(.14+.132*sin(i+t*.67)))*(1-g)
+    p.visible=w>.01;p.scale.set(w,w*.807,1)
+  }
+  words.forEach((o,i)=>{
+    o.material.opacity=e*.79;o.position.set([-.14,.16,.28,-.29,-.26][i]*W/pace,[2.62,2.77,.22,.68,-.79][i]+.21*sin(t*.5+i),1.35)
+  })
+  tracks.forEach((o,i)=>{
+    let low=i<3
+    o.material.opacity=low?.21:e*.13
+    o.scale.setScalar((low?2.74+.25*i:2.9+i*.74)+e*.83-.38*g)
+    o.rotation.set(low?.028:sin(i+t*.19)*.42,0,low?0:cos(i+t*.23)*.33)
+    o.position.y=low?-3.36+e*.32:sin(i+t*.18)*.62
+  })
+  pool.position.y=-3.41+.45*e
+  veil.position.y=-3.23+.31*e;veil.position.x=sin(t*.21)*.54;veil.material.opacity=.37+.19*e
+  hazeSky.position.x=sin(t*.071)*1.65
+  motes.forEach((o,i)=>{
+    let a=i*2.4+t*.097,d=1.25+(i%9)*.19
+    o.position.set(d*sin(a),-3.36+.43*e+.125*sin(t+i),d*cos(a))
+    o.material.opacity=.119+.048*sin(i+t*.7)
+  })
+  animateBoxes()
+  renderer.render(scene,camera)
+}
+function starHit(x,y){
+  const p=crown.getWorldPosition(new T.Vector3()).project(camera)
+  return Math.hypot(x-(p.x+1)*innerWidth*.5,y-(1-p.y)*innerHeight*.5)<Math.max(25,.51*stage.scale.x*pixel)
+}
+return {draw,hit,setAlbum,starHit,openBox}
+}
+
+
+
+
+
+
+function classify(p,aspect){
+  if (!p)return {name:'none'}
+  const dist=(i,j)=>Math.hypot((p[i].x-p[j].x)*aspect,p[i].y-p[j].y)
+  const scale=Math.max(dist(0,9),dist(5,17),.01)
+  const fingers=[8,12,16,20].map(i=>dist(i,0)/dist(i-2,0))
+  const up=fingers.map(k=>k>1.16), count=up.filter(Boolean).length
+  const gap=dist(4,8)/scale
+  const cross=(p[5].x-p[0].x)*(p[17].y-p[0].y)-(p[5].y-p[0].y)*(p[17].x-p[0].x)
+  const back=(p.side==='Left') !== (cross>0)
+  let name='none'
+  if (!count && fingers.every(k=>k<1.1)) name='fist'
+  else if (up[0]&&up[1]&&!up[2]&&!up[3]&&dist(8,12)>.31*scale) name='v'
+  else if (gap<.39 && count>0) name='pinch'
+  else if(count>=3)name=back?'back':'palm'
+  return {name,x:1-p[9].x,y:p[9].y,scale,gap,cross,fingers}
+}
+
+
+
+const $=id=>document.getElementById(id)
+const show=(id,on=true)=>$(id).hidden=!on
+const on=(id,fn)=>$(id).onclick=fn
+let notice
+function say(s){
+  clearTimeout(notice);$('toast').textContent=s;show('toast')
+  notice=setTimeout(()=>show('toast',false),2800)
+}
+const tracksByBox=[
+  ['bells','铃儿响叮当'],['wishes','祝你圣诞快乐'],
+  ['silent','平安夜'],['halls','装饰大厅'],
+  ['snow','窗前初雪'],['joy','普世欢腾'],
+  ['rest','祝愿世人皆欢畅'],['fir','圣诞树']
+]
+const carol=$('carol'),record=$('music'),songName=$('songName')
+let trackIndex=0,hideSong
+carol.volume=.58
+carol.defaultPlaybackRate=1.25
+carol.preservesPitch=true
+function musicState(){
+  const name=tracksByBox[trackIndex][1]
+  record.setAttribute('aria-pressed',String(!carol.paused))
+  record.title=(carol.paused?'播放':'暂停')+' · '+name+'（点其他礼盒切歌）'
+  record.setAttribute('aria-label',record.title)
+  if(carol.paused)songName.hidden=true
+}
+function playMusic(index=trackIndex){
+  if(index!==trackIndex||carol.error){
+    trackIndex=index
+    carol.src='/'+tracksByBox[index][0]+'.mp3'
+  }
+  songName.textContent=tracksByBox[index][1]
+  songName.hidden=false
+  clearTimeout(hideSong)
+  hideSong=setTimeout(()=>songName.hidden=true,3200)
+  if(!carol.paused)return
+  carol.playbackRate=carol.defaultPlaybackRate
+  carol.play().catch(err=>{if(err.name!=='AbortError')say('音乐暂时没响起来，点左上角唱片再试一次。')})
+}
+carol.onplaying=carol.onpause=carol.onerror=musicState
+record.onclick=()=>carol.paused?playMusic():carol.pause()
+const preview=document.createElement('canvas')
+preview.style='position:fixed;inset:0;width:100%;height:100%;pointer-events:none'
+$('stage').after(preview)
+const ctx=preview.getContext('2d')
+const pine=document.createElement('canvas')
+pine.width=pine.height=900
+{
+ const c=pine.getContext('2d')
+function dot(x,y,r,color,glow=0){c.fillStyle=c.shadowColor=color;c.shadowBlur=glow;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
+for(let i=0;i<14500;i++){let t=Math.sqrt(Math.random()),a=Math.random()*6.28;dot(450+Math.cos(a)*325*t,150+t*640+Math.sin(a)*t*54,1+Math.random()*4,['#9fd19e','#207565','#48876a','#3db693','#dbe7bd'][i%5])}
+for(let i=0;i<1450;i++){let t=i/1450,a=t*25.13,x=450+Math.sin(a)*345*t,y=143+t*653+Math.cos(a)*60*t;if(Math.cos(a)>-.04){dot(x,y,3+t*9,'#b52435');dot(x,y-3-t*8,2,'#ffda86',6)}}
+for(let i=0;i<280;i++){let t=Math.sqrt(Math.random());dot(450+(Math.random()-.5)*625*t,142+t*665,i%7?Math.random()*5+1:11,i%7?'#ffde91':'#f44641',17)}
+c.beginPath();for(let i=0;i<10;i++){let a=i*Math.PI/5,r=i%2?29:67;c.lineTo(450+r*Math.sin(a),100-r*Math.cos(a))}c.closePath();c.shadowBlur=36;c.fillStyle=c.shadowColor='#ffe49b';c.fill()
+
+}
+let hits=[]
+function sketch(t,dt,e,g,a,spin,z,menu){
+ const w=innerWidth,h=innerHeight
+ if(preview.width!==w||preview.height!==h){preview.width=w;preview.height=h}
+ const top=menu&&w<h?$('hud').offsetTop:h
+ const s=Math.min(w*1.08,top*.88)*z
+ ctx.clearRect(0,0,w,h)
+ ctx.save();ctx.translate(w/2,top*.48)
+ ctx.globalAlpha=1-e*.82;ctx.drawImage(pine,-s/2,-s/2,s,s);ctx.restore()
+ ctx.fillStyle='#fee8bc'
+ for(let i=1;i<96;i++)ctx.fillRect((i*113+Math.cos(t+i)*10+spin*20)%w,(i*57+t*(8+i%17))%h,1.5,1.5)
+ hits=album.slice(0,9).map(({image},i)=>{
+  const row=Math.floor(i/3),col=i%3-1
+  const x=w/2+(col*(.135+row*.03+.11*e)+.046*Math.sin(a+i+spin))*s,y=top*.48+((row-1)*(.16+.11*e)+.06)*s
+  const r=s*(.055+e*.045),d=Math.min(image.width,image.height)
+  ctx.fillRect(x-r-3,y-r-3,r*2+6,r*2+8)
+  ctx.drawImage(image,(image.width-d)/2,(image.height-d)/2,d,d,x-r,y-r,r*2,r*2)
+  return {x,y,r}
+ })
+}
+let world={draw:sketch,hit:(x,y)=>{const n=hits.findIndex(p=>Math.abs(x-p.x)<p.r&&Math.abs(y-p.y)<p.r);return n<0?undefined:n},setAlbum(){},starHit(){return false}}
+function upgrade(){
+ if(!window.THREE)return
+ try{
+   const scene=makeWorld($('stage'));scene.setAlbum(album);world=scene;preview.remove()
+ }catch{}
+}
+$('library').addEventListener('load',upgrade,{once:true})
+queueMicrotask(()=>{if(preview.isConnected)upgrade()})
+let t=0,last=0,e=0,target=0,turn=0,angle=0,spin=0,spinSpeed=0,swirl=0,zoom=1,lens=1
+let mode='tree',g=0,slide=0,wish=0,lang=0,album=[],replacing=-1
+const wrap=(i,n)=>(i%n+n)%n, clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
+function frame(now){
+  const dt=Math.min(.085,(now-last)/1000)
+  last=now;if(!still)t+=dt
+  const ease=1-Math.exp(-dt*5)
+  e+=(target-e)*ease
+  g+=((mode==='wish'?1:0)-g)*ease
+  lens+=(zoom-lens)*ease;angle+=(turn-angle)*(1-Math.exp(-dt*10))
+  spinSpeed*=Math.exp(-dt*1.2);spin+=dt*spinSpeed
+  swirl=spin+Math.sin(t*.22)*.08
+  const pct=Math.round(e*100)
+  if(arc.getAttribute('aria-valuenow')!==String(pct)){
+    arc.setAttribute('aria-valuenow',pct)
+    $('sweep').setAttribute('stroke-dashoffset',100-pct)
+    $('pointer').setAttribute('transform','rotate('+pct*3.6+' 180 180)')
+  }
+  world.draw(t,still?0:dt,e,g,angle+Math.sin(t*.25)*.125,swirl,lens,isOpen()&&!document.body.classList.contains('pure'))
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+function setMode(next){
+  if(mode!=='tree'&&next==='tree'&&resumeDial)dial(true)
+  if(mode==='tree'&&next!=='tree')resumeDial=isOpen()&&!smallScreen.matches
+  mode=next
+  $('pinchLabel').textContent=mode==='wish'?'放大':mode==='view'?'收起':'照片'
+  $('pinchLabel').parentElement.title=mode==='wish'?'捏合 · 放大或还原贺卡':mode==='view'?'收起照片':'捏合 · 查看照片'
+  for(const [m,id] of [['wish','wishes'],['view','memory']]){
+    document.body.classList.toggle(m,mode===m);show(id,mode===m)
+  }
+  if(mode==='tree')focused=false
+  else dial(false)
+}
+function unfold(n){
+  setMode('tree');target=n;spinSpeed=0
+  if(n>=1&&cursor===null)dial(false)
+  $('toggle').textContent=n>.5?'收拢':'展开'
+  $('expand').setAttribute('aria-pressed',String(n>.5))
+}
+function stir(){
+  if(mode!=='tree')closeView()
+  spinSpeed=4.4
+}
+function reset(){unfold(0);spin=0;turn=0;zoom=1}
+// Pairs of fir sprigs rise from the gold wire. The ornament stays transparent between them.
+function bindWreath(){
+  let seed=911
+  function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+  let art=''
+  function node(type,attrs){art+='<'+type+' '+attrs+' />'}
+  const dot=(x,y,r,color,a)=>node('circle','cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+r+'" opacity="'+a+'" fill="'+color+'" stroke="none"')
+  for(let i=0;i<260;i++){
+    const a=rand()*Math.PI*2,r=163+(rand()-.5)*25
+    dot(180+r*Math.cos(a),180+r*Math.sin(a),(.31+rand()*.64).toFixed(2),'#ffe2a0',(.21+rand()*.66).toFixed(2))
+  }
+  for(const start of [0,180]){
+    for(const flip of [-1,1]){
+      art+='<g transform="translate(180 180) rotate('+start+') scale('+flip+' 1)">'
+      for(const angle of [8,21,34,48,62]){
+        const s=1-.006*angle
+        art+='<g transform="rotate('+angle+') translate(0 -162) scale('+s+')">'
+        node('path','d="M-4 1Q18 -5 52 7" stroke="#dfbc7e" stroke-width=".83" opacity=".9"')
+        for(let i=0;i<31;i++){
+          const x=1.19*i, y=.006*x*x-.119*x
+          const dx=9+rand()*8, dy=(i%2?1:-1)*(5+rand()*8)*(1-i/43)+x*.087
+          const color=['#5caa85','#e1c488','#88b492','#568f77','#dfb66c'][i%5]
+          node('path','d="M'+x+' '+y+' q'+dx*.5+' '+dy*.13+' '+dx+' '+dy+'" stroke="'+color+'" opacity=".85" stroke-width="'+(i%3?.8:1.3)+'"')
+        }
+        if([8,34,62].includes(angle)){
+          for(const [x,y,r] of [[5,2,3.8],[11,-2,3.45],[13,4,3.05]])dot(x,y,r,'url(#berry)',1)
+        }else{
+          node('use','href="#pin" transform="translate(11 1) scale(.87)"')
+        }
+        art+='</g>'
+      }
+      art+='</g>'
+    }
+  }
+  $('boughs').innerHTML=art
+}
+bindWreath()
+const smallScreen=matchMedia('(max-width:960px), (max-aspect-ratio:5/4), (max-height:570px)')
+function dial(open){
+  $('dial').classList.toggle('open',open)
+  $('dial').inert=!open
+  $('dial').setAttribute('aria-hidden',String(!open))
+  $('star').setAttribute('aria-expanded',String(open))
+  $('star').title=open?'收起花环':'打开花环'
+  $('star').setAttribute('aria-label',$('star').title)
+}
+const isOpen=()=>$('dial').classList.contains('open')
+dial(!smallScreen.matches)
+smallScreen.onchange=()=>dial(!smallScreen.matches && mode==='tree')
+on('star',()=>dial(!isOpen()))
+const arc=$('progress')
+let cursor=null
+function scrub(ev){
+  const b=arc.getBoundingClientRect()
+  const angle=Math.atan2(ev.clientX-b.left-b.width/2,b.top+b.height/2-ev.clientY)
+  let n=wrap(angle/(Math.PI*2),1)
+  if(cursor!==null&&Math.abs(n-cursor)>.65)n=cursor>.5?1:0
+  cursor=n;unfold(n)
+}
+$('hit').onpointerdown=ev=>{ev.target.setPointerCapture(ev.pointerId);scrub(ev)}
+$('hit').onpointermove=ev=>{if(cursor!==null)scrub(ev)}
+$('hit').onlostpointercapture=()=>{cursor=null;if(target>.96)dial(false)}
+arc.onkeydown=ev=>{
+  if(!['Home','End','ArrowLeft','ArrowRight','ArrowDown','ArrowUp'].includes(ev.key))return
+  ev.preventDefault();ev.stopPropagation()
+  unfold(ev.key==='Home'?0:ev.key==='End'?1:clamp(target+(['ArrowUp','ArrowRight'].includes(ev.key)?.05:-.05),0,1))
+}
+on('expand',()=>{unfold(target>.5?0:1);if(smallScreen.matches)dial(false)})
+on('flurry',()=>{stir();if(smallScreen.matches)dial(false)})
+on('sendWish',()=>greet())
+on('reset',()=>{reset();if(smallScreen.matches)dial(false)})
+on('help',()=>$('info').showModal())
+on('dismiss',()=>$('info').close())
+const clean=()=>{
+  $('info').close()
+  document.body.classList.toggle('pure')
+  if(document.body.classList.contains('pure'))say('点空白处或按 H 恢复控件')
+}
+on('clean',clean)
+let still=matchMedia('(prefers-reduced-motion: reduce)').matches
+function pause(){
+  $('pause').textContent=still?'继续飘雪':'暂停飘雪'
+  document.body.classList.toggle('still',still)
+}
+pause();on('pause',()=>{still=!still;pause()})
+
+document.addEventListener('fullscreenchange',()=>{$('fullLabel').textContent=document.fullscreenElement?'退出':'全屏'})
+
+
+const full=async()=>{
+  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
+  catch{say('可用浏览器的全屏模式查看')}
+}
+on('fullBtn',full)
+const scaleBy=d=>zoom=clamp(zoom+d,.65,1.42)
+on('plus',()=>scaleBy(.08));on('minus',()=>scaleBy(-.08))
+const wishes=[
+  ['Warm Wishes','暖冬祝愿','May your Christmas be<br>filled with joy, happiness,<br><i>and warm holiday cheer.</i>','愿这个圣诞，<br>有欢笑，有拥抱，<br>也有你盼了一年的相聚。','A season of peace, love, and beautiful memories.','平安喜乐，岁岁相见。'],
+  ['Peace & Love','平安与爱','May the quiet of snow<br>bring peace to your heart<br><i>and love to your home.</i>','愿落雪的夜里，<br>有人为你留灯，<br>有人等你回家。','From my little corner of winter to yours.','从我的冬天，到你的冬天。'],
+  ['Winter Glow','冬日灯火','A candle in the window,<br>a song in the kitchen,<br><i>a place just for you.</i>','窗边有烛光，<br>厨房有歌声，<br>餐桌边有你的位置。','Come in from the cold.','外面冷，快进来吧。'],
+  ['Winter Stars','冬夜星光','For every star above us,<br>a wish for the year<br><i>that waits ahead.</i>','今晚的每一颗星，<br>都替你向新年<br>许了一个愿。','Let the brightest one be yours.','最亮的那一颗，送给你。'],
+  ['Cozy Moments','围炉时光','Here’s to slow mornings,<br>two cups of cocoa,<br><i>and nowhere to be.</i>','愿我们有一个<br>不用赶时间的早晨，<br>和两杯热可可。','Stay a little longer.','让冬日长一点。'],
+  ['Holiday Cheer','节日欢歌','May every little bell<br>ring out a reason<br><i>to smile tonight.</i>','愿今晚的铃铛<br>每响一次，<br>你就多一件开心事。','Merry Christmas!','圣诞快乐！'],
+  ['Home for Christmas','回家过节','The sweetest gift<br>is everyone here<br><i>around the tree.</i>','最好的礼物，<br>是我们又一起<br>坐在圣诞树旁。','Welcome home.','欢迎回家。'],
+  ['Season of Peace','静谧冬日','May the world slow down<br>for one starlit night<br><i>of perfect stillness.</i>','愿世界慢下来，<br>把这个星光满天的夜晚<br>留给你。','All is calm, all is bright.','此刻宁静，灯火通明。']
+]
+let focused=false,resumeDial=false
+function greet(n=firstCard()){
+  wish=wrap(n,wishes.length);focused=false;setMode('wish')
+  target=0;zoom=1;spinSpeed=0
+  const w=wishes[wish]
+  drawLetter(w)
+  $('message').animate([{opacity:0,filter:'blur(12px)'},{opacity:1,filter:'blur(0)'}],{duration:700})
+  $('cards').replaceChildren()
+  wishes.forEach((a,i)=>{
+    const b=document.createElement('button')
+    cardLabel(b,i);b.style.left=[12,10,13,26,87,91,87,74][i]+'%'
+    b.style.top=[24,45,65,80,23,44,65,80][i]+'%';b.style.setProperty('--a',[7,5,2,9,-6,-9,-12,-4][i]+'deg')
+    $('cards').append(b)
+  })
+  $('lang').textContent=lang?'EN':'中文'
+}
+on('lang',()=>{lang=1-lang;greet(wish)})
+function closeView(){unfold(mode==='wish'?0:target)}
+function move(d){
+  if(mode==='wish')greet(wish+d)
+  else view(mode==='view'?slide+d:slide,d)
+}
+for(const [attr,fn] of [['prev',()=>move(-1)],['next',()=>move(1)],['close',closeView]]){
+  document.querySelectorAll('[data-'+attr+']').forEach(b=>b.onclick=fn)
+}
+function view(index=slide,d=0){
+  if(!album.length){say('在花环上点「挂照片」添加你的照片。');return}
+  slide=wrap(index,album.length)
+  const a=album[slide]
+  setMode('view');$('photo').src=a.url||a.image.src;$('caption').textContent=a.name
+  $('counter').textContent=(slide+1)+' / '+album.length
+  $('memory').querySelector('figure').animate([{transform:'translateX('+d*65+'px) rotate('+d*6+'deg) scale(.53)',opacity:.15},{transform:'none',opacity:1}],{duration:490,easing:'cubic-bezier(.17,.72,.26,1)'})
+}
+on('inspect',()=>album.length?view():pick())
+function pick(index=-1){if(importing){say('正在挂照片，稍后可以继续添加。');return}warmPhotos();replacing=index;$('file').multiple=index<0;$('file').click()}
+on('load',()=>pick());on('replace',()=>pick(slide))
+const maker=location.origin+'/'
+const envelope=new URLSearchParams(location.search).get('gift')
+const giftBase=location.origin+location.pathname
+const giftHash=location.hash.slice(1)
+const giftView=!!envelope
+const noteKey='winter-cards-v2'
+const emptyCards=()=>wishes.map(()=>({title:'',body:''}))
+let letters=emptyCards()
+const written=c=>!!(c.title||c.body)
+function validCards(list){
+  return Array.isArray(list)&&list.length===wishes.length&&list.every(c=>c&&typeof c.title==='string'&&c.title.length<=16&&typeof c.body==='string'&&c.body.length<=120)
+}
+if(!giftView){
+  try{
+    const saved=JSON.parse(localStorage.getItem(noteKey))
+    if(validCards(saved))letters=saved
+    else letters[0].body=localStorage.getItem('winter-wish-v1')||''
+  }catch{}
+}else $('writeWish').hidden=true
+function colorCards(cards){
+  if(cards.every(c=>Number.isInteger(c.tone)&&c.tone>=0&&c.tone<4))return
+  const tones=[0,1,2,3]
+  for(let i=3;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1))
+    ;[tones[i],tones[j]]=[tones[j],tones[i]]
+  }
+  const shift=1+Math.floor(Math.random()*2)
+  cards.forEach((c,i)=>{c.tone=tones[(i+(i<4?0:shift))%4]})
+}
+colorCards(letters)
+function firstCard(){return Math.max(0,letters.findIndex(written))}
+function cardLabel(b,i){
+  b.dataset.tone=letters[i].tone
+  b.textContent=letters[i].title||wishes[i][lang]
+  b.classList.toggle('written',written(letters[i]))
+  b.classList.toggle('longTitle',b.textContent.length>12&&!!letters[i].title)
+  b.setAttribute('aria-current',String(i===wish))
+  b.title=(giftView?'查看':'填写')+'第 '+(i+1)+' 张 · '+b.textContent
+  b.setAttribute('aria-label',b.title)
+  b.onclick=()=>{greet(i);if(!giftView)editLetter()}
+}
+function giftSummary(){
+  const count=letters.filter(written).length
+  if(!count&&!album.length)return '把这棵圣诞树和八张经典贺卡一起送给想念的人吧。'
+  if(!count)return '树上挂好了 '+album.length+' 张照片。把这份圣诞回忆送给想念的人吧。'
+  return '送出 '+count+' 张定制贺卡'+(album.length?'和 '+album.length+' 张照片':'')+'。\n'+letters.map((v,i)=>written(v)?'第 '+(i+1)+' 张 · '+(v.title||wishes[i][lang]):'').filter(Boolean).join('\n')
+}
+function countWords(){
+  $('wordCount').textContent=$('words').value.length+' / 120'
+  $('useTitle').disabled=!$('cardTitle').value.trim()||!!$('words').value.trim()
+}
+function editLetter(){
+  if(giftView)return
+  $('letterTitle').textContent='第 '+(wish+1)+' 张贺卡'
+  $('cardTitle').placeholder=wishes[wish][lang]
+  $('cardTitle').value=letters[wish].title
+  $('words').placeholder=wishes[wish][lang+2].replaceAll('<br>','\n').replace(/<[^>]+>/g,'')
+  $('words').value=letters[wish].body
+  countWords()
+  $('letter').showModal()
+  $('cardTitle').focus()
+}
+on('writeWish',editLetter)
+on('sendLetter',()=>$('give').click())
+on('editGift',()=>{$('shareBox').close();greet(written(letters[wish])?wish:firstCard());editLetter()})
+$('words').oninput=$('cardTitle').oninput=countWords
+on('useTitle',()=>{$('words').value=$('cardTitle').value.trim();countWords()})
+function saveLetter(value){
+  Object.assign(letters[wish],value)
+  try{localStorage.setItem(noteKey,JSON.stringify(letters))}catch{say('祝福仅保存在本页，请在关闭前送出。')}
+  $('letter').close()
+  if($('shareBox').open)$('shareBox').close()
+  greet(wish)
+}
+on('saveWish',()=>saveLetter({title:$('cardTitle').value.trim(),body:$('words').value.trim()}))
+on('defaultWish',()=>{$('cardTitle').value=$('words').value='';countWords()})
+function fitLetter(){
+  const el=$('message')
+  if(mode!=='wish'||!el.classList.contains('personal'))return
+  const maxHeight=Math.min(innerHeight<=540?innerHeight*.49:innerHeight*(innerWidth<=640 ? .31 : .53),($('wishBar').getBoundingClientRect().top-el.offsetTop-12)*2)
+  let size=Math.min(78,innerWidth*(innerWidth<=640 ? .078 : .048),innerHeight*.08)
+  const rows=el.textContent.split('\n').length
+  const initial=size
+  while(size>14){
+    el.style.fontSize=size+'px'
+    if(el.scrollHeight<=maxHeight && (el.scrollHeight<=rows*size*1.45+1 || size<=initial*.75))break
+    size-=1
+  }
+  el.style.fontSize=Math.max(14,size)+'px'
+  el.style.maxHeight=Math.max(56,maxHeight)+'px'
+}
+addEventListener('resize',()=>requestAnimationFrame(fitLetter))
+function drawLetter(w){
+  const el=$('message'),custom=!!letters[wish].body
+  $('writeWish').textContent=custom?'改这张':'写这张'
+  el.classList.toggle('personal',custom)
+  show('lang',!custom)
+  show('sendLetter',!giftView)
+  if(custom){
+    el.textContent=letters[wish].body
+    el.scrollTop=0
+    fitLetter()
+  }else{
+    el.style.fontSize=el.style.maxHeight=''
+    el.innerHTML=w[lang+2]+'<small>'+w[lang+4]+'</small>'
+  }
+}
+// The old single-note header was zero. JPEG records start with a positive byte count.
+const cardsHeader=0xffffffff
+function readLetter(sizes){
+  const marker=sizes.getUint32(0)
+  if(marker!==0&&marker!==cardsHeader)return 0
+  const length=sizes.getUint32(4)
+  if(length>8192||length+8>sizes.byteLength)throw Error()
+  const value=new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(sizes.buffer,8,length)).trim()
+  const list=marker===0?emptyCards():JSON.parse(value)
+  if(marker===0)list[0].body=value
+  if(!validCards(list))throw Error()
+  colorCards(list)
+  letters=list
+  return 8+length
+}
+function packLetter(){
+  const text=new TextEncoder().encode(JSON.stringify(letters))
+  const header=new DataView(new ArrayBuffer(8))
+  header.setUint32(0,cardsHeader)
+  header.setUint32(4,text.length)
+  return [header,text]
+}
+
+const sentKey='sent-tree:'
+function listSent(){
+  const box=$('sentList')
+  box.replaceChildren()
+  const keys=Object.keys(localStorage).filter(k=>k.startsWith(sentKey)).reverse()
+  if(!keys.length)box.textContent='暂无可管理的链接'
+  for(const key of keys){
+    const id=key.slice(sentKey.length)
+    const {owner,date,count}=JSON.parse(localStorage.getItem(key))
+    const row=document.createElement('div'),btn=document.createElement('button')
+    row.append(new Date(date).toLocaleString()+' · '+count+' 张',btn)
+    btn.textContent='撤回'
+    btn.onclick=async()=>{
+      if(!confirm('确认撤回这份礼物并删除云端照片？链接将失效，不能恢复。'))return
+      btn.disabled=true
+      try{
+        const r=await fetch('/api/gifts?id='+id,{method:'DELETE',headers:{'X-Gift-Owner':owner}})
+        if(r.status!==204&&r.status!==404)throw Error()
+        localStorage.removeItem(key);listSent();$('noticeText').textContent='这份礼物已撤回。'
+      }catch{$('noticeText').textContent='撤回未确认，请稍后重试。';btn.disabled=false}
+    }
+    box.append(row)
+  }
+}
+on('rights',()=>{
+  show('sentArea',!giftView)
+  $('noticeText').textContent=''
+  if(!giftView)try{listSent()}catch{$('sentList').textContent='无法读取本机记录。'}
+  $('policy').showModal()
+})
+
+const safe64=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('/','_').replaceAll('+','-').replaceAll('=','')
+const raw64=str=>Uint8Array.from(atob(str.replaceAll('_','/').replaceAll('-','+')),c=>c.charCodeAt(0))
+async function keyFor(bytes){
+  return crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['encrypt','decrypt'])
+}
+async function loadGift(){
+  if(!giftView)return
+  document.body.classList.add('recipient')
+  $('give').textContent='我也做一棵'
+  $('load').hidden=$('remove').hidden=$('replace').hidden=true
+  $('inspect').onclick=()=>view()
+  $('stage').inert=true
+  try{
+    say('正在打开这份圣诞礼物…')
+    let secret=giftHash.replace(/^gift=/,'').slice(0,43)
+    if(!secret)secret=prompt('链接不完整，请粘贴完整礼物链接或井号后的密钥。')?.split('#').pop().replace(/^gift=/,'')
+    if(!/^[0-9a-f]{32}$/.test(envelope))throw Error()
+    const response=await fetch('/api/gifts?id='+envelope)
+    if(response.status===404){say('礼物已撤回或链接无效。');return}
+    if(!response.ok)throw Error()
+    const data=new Uint8Array(await response.arrayBuffer())
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12)},await keyFor(raw64(secret)),data.slice(12))
+    const sizes=new DataView(plain)
+    let offset=readLetter(sizes)
+    const items=[]
+    while(offset<plain.byteLength){
+      const n=sizes.getUint32(offset);offset+=4
+      if(!n||offset+n>plain.byteLength||items.length>=24)throw Error()
+      items.push(await fromBlob({blob:new Blob([plain.slice(offset,offset+n)],{type:'image/jpeg'}),name:'圣诞记忆 '+(items.length+1)}))
+      offset+=n
+    }
+    album=items;refresh();dial(false);show('toast',false);if(letters.some(written)||!items.length)greet()
+  }catch{say('礼物未能打开，请检查链接是否完整，或刷新重试。')}
+  finally{$('stage').inert=false}
+}
+let pendingLink=false
+const giveLabel=$('give').innerHTML
+on('give',()=>{
+  if(giftView){location.href=maker;return}
+  if($('generate').disabled||pendingLink){
+    pendingLink=false
+    $('give').innerHTML=giveLabel
+    $('shareBox').showModal()
+    return
+  }
+  if(importing)$('giftText').textContent='正在挂照片。点生成后，等全部挂好再一起送出。'
+  else
+
+    $('giftText').textContent=giftSummary()
+  $('editGift').textContent=letters.some(written)?'修改贺卡':'写祝福'
+  $('giftUrl').value=''
+  show('editGift')
+  show('linkBox',false);show('generate');$('giftNote').open=false;$('shareBox').showModal()
+})
+on('cancelGift',()=>$('shareBox').close())
+on('backToTree',()=>{$('shareBox').close();if(mode!=='tree')closeView()})
+$('shareBox').onclose=()=>{
+  if($('generate').disabled)$('give').textContent='生成中…'
+}
+on('generate',async()=>{
+  const b=$('generate')
+  show('backToTree');show('editGift',false);b.disabled=true;b.textContent='正在封装礼物…'
+  try{
+    localStorage.setItem('tree-test','1');localStorage.removeItem('tree-test')
+    const parts=packLetter()
+    if(importing){
+      b.textContent='等照片挂好…'
+      if(!await importing)throw Error('incomplete')
+    }
+    const batch=album.slice()
+    const limit=2800000/batch.length
+    for(const [i,item] of batch.entries()){
+      b.textContent='正在处理 '+(i+1)+' / '+batch.length
+      let photo=item.share||item.blob
+      if(photo.size>limit){
+        const source=await fromBlob(item)
+        try{photo=item.share=await sharePhoto(source.image,limit)}
+        finally{URL.revokeObjectURL(source.image.src)}
+      }
+      const n=new DataView(new ArrayBuffer(4));n.setUint32(0,photo.size)
+      parts.push(n,photo)
+    }
+    const data=new Blob(parts)
+    const secret=crypto.getRandomValues(new Uint8Array(32)),iv=crypto.getRandomValues(new Uint8Array(12))
+    const enc=await crypto.subtle.encrypt({name:'AES-GCM',iv},await keyFor(secret),await data.arrayBuffer())
+    const bytes=new Uint8Array(await new Blob([iv,enc]).arrayBuffer())
+    b.textContent='正在封好礼物…'
+    const res=await fetch('/api/gifts',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:bytes})
+    if(!res.ok)throw Error()
+    const id=await res.text()
+    if(!/^[0-9a-f]{32}$/.test(id))throw Error()
+    const owner=res.headers.get('X-Gift-Owner')
+    if(!owner)throw Error()
+    localStorage.setItem(sentKey+id,JSON.stringify({owner,date:Date.now(),count:batch.length}))
+    const check=await fetch('/api/gifts?id='+id)
+    const stored=new Uint8Array(await check.arrayBuffer())
+    if(!check.ok||stored.length!==bytes.length||!stored.every((v,i)=>v===bytes[i]))throw Error()
+    $('giftUrl').value=maker+'?gift='+id+'#gift='+safe64(secret)
+    $('giftText').textContent='礼物已封好。请保存完整链接，发给你想送的人。'
+    show('generate',false);show('linkBox')
+    if(!$('shareBox').open){
+      pendingLink=true
+      $('give').textContent='查看专属链接'
+      say('礼物已封好，点右上角查看链接。')
+    }
+  }catch(err){
+    const msg=err.message==='incomplete'?'有照片没有挂上，请核对相册后再送出。':'生成失败，请检查网络后重试。'
+    $('giftText').textContent=msg
+    if(!$('shareBox').open){$('give').innerHTML=giveLabel;say(msg)}
+  }
+  finally{show('backToTree',false);b.disabled=false;b.textContent='生成专属链接'}
+})
+on('copyGift',async()=>{
+  $('giftUrl').select()
+  try{await navigator.clipboard.writeText($('giftUrl').value);$('giftText').textContent='已复制，可以发给对方了。'}
+  catch{$('giftText').textContent='链接已选中，请长按或按 Ctrl+C 复制。'}
+})
+addEventListener('hashchange',()=>location.reload())
+
+const storage=giftView?Promise.resolve(null):new Promise(resolve=>{
+  let r
+  try{r=indexedDB.open('magic-tree-'+location.pathname,1)}catch{resolve(null);return}
+  r.onupgradeneeded=()=>r.result.createObjectStore('album')
+  r.onsuccess=()=>resolve(r.result);r.onerror=()=>resolve(null)
+})
+async function persist(){
+  const db=await storage
+  if(!db){say('浏览器无法保存相册，照片仅本次可见。');return}
+  const tx=db.transaction('album','readwrite')
+  tx.onabort=()=>say('本地存储空间不足，本次修改未保存。')
+  tx.objectStore('album').put(album.map(({name,blob})=>({name,blob})),'photos')
+}
+async function fromBlob({name,blob}){
+  const img=new Image()
+  img.src=URL.createObjectURL(blob)
+  try{await img.decode()}catch(e){URL.revokeObjectURL(img.src);throw e}
+  return {image:img,name,blob}
+}
+function refresh(){
+  world.setAlbum(album)
+  $('amount').textContent=album.length?'相册 '+album.length:'相册'
+}
+const ready=giftView?loadGift():storage.then(db=>{
+  if(!db)return
+  return new Promise(resolve=>{
+    const r=db.transaction('album').objectStore('album').get('photos')
+    r.onsuccess=async()=>{try{album=await Promise.all((r.result||[]).map(fromBlob));refresh()}catch{say('相册未能读取，请重新添加照片。')}resolve()}
+    r.onerror=()=>resolve()
+  })
+})
+function photoCanvas(image,edge){
+  const k=Math.min(1,edge/Math.max(image.width,image.height))
+  const w=Math.max(1,Math.round(image.width*k)),h=Math.max(1,Math.round(image.height*k))
+  const c=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(w,h):document.createElement('canvas')
+  c.width=w;c.height=h
+  const ctx=c.getContext('2d')
+  ctx.fillStyle='#fff1d6';ctx.fillRect(0,0,w,h)
+  ctx.drawImage(image,0,0,w,h)
+  return c
+}
+async function jpeg(c,quality){
+  try{
+    const result=await (c.convertToBlob?c.convertToBlob({type:'image/jpeg',quality}):new Promise(done=>c.toBlob(done,'image/jpeg',quality)))
+    if(!result)throw Error('JPEG')
+    return result
+  }finally{c.width=c.height=1}
+}
+async function sharePhoto(image,limit){
+  let edge=Math.min(1280,Math.sqrt(limit*16))
+  for(;;){
+    const photo=await jpeg(photoCanvas(image,edge),.81)
+    if(photo.size<=limit||edge<=130)return photo
+    edge=Math.max(130,edge*Math.min(.82,Math.sqrt(limit/photo.size)*.91))
+  }
+}
+let importing=null,photoWorker
+function warmPhotos(){
+  if(!photoWorker&&window.Worker&&window.OffscreenCanvas){
+    try{
+      photoWorker=new Worker('/photo-worker.js')
+      photoWorker.onerror=()=>{photoWorker?.terminate();photoWorker=null}
+    }catch{}
+  }
+}
+function freePhoto(item){
+  URL.revokeObjectURL(item.url||item.image.src)
+  item.image.close?.()
+}
+function workerPhoto(worker,file,limit,preview){
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('worker timeout')),6000)
+    worker.onerror=worker.onmessageerror=()=>{clearTimeout(timer);reject(Error('worker error'))}
+    worker.onmessage=({data})=>{
+      if(!data.preview)clearTimeout(timer)
+      if(data.preview)preview(data.preview)
+      else if(data.failed)reject(Error('decode'))
+      else resolve(data)
+    }
+    worker.postMessage({file,limit})
+  })
+}
+function finishPhoto(item,result){
+  const url=item.url
+  item.url=URL.createObjectURL(result.blob)
+  if($('photo').src===url)$('photo').src=item.url
+  URL.revokeObjectURL(url)
+  Object.assign(item,result)
+}
+async function addFiles(files,index){
+  await ready
+  let count=0,failed=0
+  const total=Math.min(files.length,index<0?24-album.length:1)
+  if(!total){say('树上最多可以挂 24 张照片。');return false}
+  const limit=2800000/(album.length+(index<0?total:0))
+  warmPhotos()
+  const deferred=[]
+  let worker=photoWorker
+  photoWorker=null
+  try{
+    for(const file of files.slice(0,total)){
+      let item
+      const position=index<0?album.length:index
+      const old=album[position]
+      function attach(image){
+        item={name:file.name.replace(/\.[^.]+$/,''),image,url:URL.createObjectURL(file)}
+        album[position]=item
+        refresh()
+        if(index>=0)view(index)
+        else if(!count){slide=position;unfold(0);if(smallScreen.matches)dial(false)}
+        $('importStatus').textContent='已挂上 '+(count+1)+' / '+total
+      }
+      try{
+        let result
+        if(worker){
+          try{result=await workerPhoto(worker,file,limit,attach)}
+          catch{worker.terminate();worker=null}
+        }
+        if(result)finishPhoto(item,result)
+        else{
+          if(!item){
+            const original=await fromBlob({name:file.name,blob:file})
+            try{attach(photoCanvas(original.image,600))}
+            finally{URL.revokeObjectURL(original.image.src)}
+          }
+          deferred.push({file,item})
+          await new Promise(requestAnimationFrame)
+        }
+        if(old)freePhoto(old)
+        count++
+      }catch{
+        failed++
+        if(item){
+          freePhoto(item)
+          if(old)album[position]=old
+          else album.pop()
+          refresh()
+          if(mode==='view'){if(album.length)view(Math.min(slide,album.length-1));else closeView()}
+        }
+      }
+    }
+  }finally{worker?.terminate()}
+  for(const [i,{file,item}] of deferred.entries()){
+    $('importStatus').textContent='本地保存中 '+(i+1)+' / '+deferred.length
+    try{
+      const original=await fromBlob({name:file.name,blob:file})
+      try{
+        const blob=await jpeg(photoCanvas(original.image,1800),.91)
+        finishPhoto(item,{blob,share:blob.size<=limit?blob:await sharePhoto(original.image,limit)})
+      }finally{URL.revokeObjectURL(original.image.src)}
+    }catch{
+      // Keep the visible preview if a browser cannot encode the full resolution.
+      const blob=await jpeg(photoCanvas(item.image,600),.91)
+      finishPhoto(item,{blob})
+      say('有照片仅保存了预览清晰度。')
+    }
+  }
+  if(count)persist()
+  if(failed)say(failed+' 张照片没能读入，请检查后再送出。')
+  else if(total<files.length)say('树上最多可以挂 24 张照片。')
+  return !failed&&total===files.length
+}
+$('file').onchange=ev=>{
+  const files=Array.from(ev.target.files)
+  ev.target.value=''
+  if(!files.length||importing||giftView)return
+  $('importStatus').textContent='正在挂照片…'
+  show('importStatus')
+  importing=addFiles(files,replacing).catch(()=>{
+    say('本地处理未完成，请重新选择照片。')
+    return false
+  }).finally(()=>{
+    importing=null
+    show('importStatus',false)
+    if($('shareBox').open&&!$('generate').disabled)$('giftText').textContent=giftSummary()
+  })
+}
+on('remove',()=>{
+  if(importing){say('等照片挂好后再移除。');return}
+  if(!confirm('从这棵树上移除当前照片？原文件会保留。'))return
+  freePhoto(album.splice(slide,1)[0])
+  refresh();persist()
+  if(album.length)view(slide);else{slide=0;closeView()}
+})
+function pinch(){
+  if(mode==='wish'){
+    focused=!focused;$('cards').children[wish].classList.toggle('focus',focused)
+    $('pinchLabel').textContent=focused?'还原':'放大'
+  }else if(mode==='view')move(1)
+  else view()
+}
+const commands={palm:()=>unfold(1),fist:()=>unfold(0),back:stir,v:()=>greet(mode==='wish'?wish+1:firstCard()),pinch,swipe:()=>mode==='tree'?view(slide+1,1):move(1)}
+const buttons=document.querySelectorAll('[data-do]')
+buttons.forEach(b=>b.onclick=()=>{
+  const action=b.dataset.do
+  $('info').close()
+  if(mode==='tree'&&!album.length&&(action==='pinch'||action==='swipe'))return giftView?greet():pick()
+  if(mode==='view'&&action==='pinch')closeView()
+  else commands[action]()
+  if(smallScreen.matches)dial(false)
+})
+let drag=null,pinchSpan=0
+const fingers=new Map()
+const span=()=>{const [a,b]=fingers.values();return Math.hypot(a.x-b.x,a.y-b.y)}
+document.addEventListener('pointerdown',ev=>{
+  if(ev.target!==$('stage')&&ev.target.tagName!=='FIGURE')return
+  ev.target.setPointerCapture(ev.pointerId)
+  fingers.set(ev.pointerId,ev)
+  if(fingers.size===2){pinchSpan=span();drag=null;return}
+  drag={x:ev.clientX,y:ev.clientY,start:turn}
+})
+document.addEventListener('pointermove',ev=>{
+  if(fingers.has(ev.pointerId))fingers.set(ev.pointerId,ev)
+  if(fingers.size===2&&mode==='tree'){
+    const d=span()
+    if(pinchSpan>0)zoom=clamp(zoom*d/pinchSpan,.65,1.42)
+    pinchSpan=d;return
+  }
+  if(!drag||mode!=='tree')return
+  turn=drag.start+(ev.clientX-drag.x)*.009
+})
+document.addEventListener('pointerup',ev=>{
+  fingers.delete(ev.pointerId)
+  if(!drag)return
+  const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y
+  drag=null
+  if(mode!=='tree'){
+    if(Math.abs(dx)>42)move(dx<0?1:-1)
+    else if(Math.abs(dx)+Math.abs(dy)<7&&ev.target===$('stage'))closeView()
+  }else if(Math.abs(dx)+Math.abs(dy)<7){
+    if(document.body.classList.contains('pure')){clean();return}
+    if(smallScreen.matches&&isOpen()){dial(false);return}
+    const i=world.hit(ev.clientX,ev.clientY)
+    if(i!==undefined)view(i)
+    else if(world.openBox?.(ev.clientX,ev.clientY))return
+    else if(world.starHit(ev.clientX,ev.clientY))greet()
+  }
+})
+document.addEventListener('pointercancel',ev=>{drag=null;fingers.delete(ev.pointerId)})
+$('stage').onwheel=ev=>{if(mode==='tree')scaleBy(-Math.sign(ev.deltaY)*.055)}
+document.addEventListener('keydown',ev=>{
+  if($('letter').open||$('policy').open||$('shareBox').open||$('info').open||ev.ctrlKey||ev.altKey||ev.metaKey||ev.target.tagName==='INPUT')return
+  const key=ev.key.toLowerCase()
+  if(key==='escape'){if(document.body.classList.contains('pure'))clean();else if(mode!=='tree')closeView();else dial(false)}
+  if(key==='h')clean()
+  if(key==='r')reset()
+  if(key==='f')full()
+  if(key==='v')commands.v()
+  if(key==='arrowleft'||key==='arrowright'){
+    const d=key==='arrowleft'?-1:1
+    if(mode==='tree')turn+=d*.55;else move(d)
+  }
+  if(key===' '&&(ev.target.tagName!=='BUTTON'||!ev.target.matches(':focus-visible'))){ev.preventDefault();unfold(target>.5?0:1)}
+})
+function stopCamera(){}
+</script>
+
+<!-- Three.js r160
+The MIT License
+
+Copyright © 2010-2023 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+MediaPipe Tasks Vision 0.10.21 and Hand Landmarker / Google
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
+===========================================================================
+For files under tasks/cc/text/language_detector/custom_ops/utils/utf/
+===========================================================================
+/*
+ * The authors of this software are Rob Pike and Ken Thompson.
+ *              Copyright (c) 2002 by Lucent Technologies.
+ * Permission to use, copy, modify, and distribute this software for any
+ * purpose without fee is hereby granted, provided that this entire notice
+ * is included in all copies of any software which is or includes a copy
+ * or modification of this software and in all copies of the supporting
+ * documentation for such software.
+ * THIS SOFTWARE IS BEING PROVIDED "AS IS", WITHOUT ANY EXPRESS OR IMPLIED
+ * WARRANTY.  IN PARTICULAR, NEITHER THE AUTHORS NOR LUCENT TECHNOLOGIES MAKE ANY
+ * REPRESENTATION OR WARRANTY OF ANY KIND CONCERNING THE MERCHANTABILITY
+ * OF THIS SOFTWARE OR ITS FITNESS FOR ANY PARTICULAR PURPOSE.
+ */
+
+-->
+</body></html>
+
+
