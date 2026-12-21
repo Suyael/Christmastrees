@@ -1,9 +1,9 @@
 from pathlib import Path as P
 import re,shutil
-def read(f):return P('../'+f).read_text(encoding='utf8')
+def read(f):return P(f).read_text(encoding='utf8')
 s=read('qq.html')
 s=re.sub('<script async id="library"[^>]*>', '<script defer id="library" src="/three.min.js">',s)
-shutil.copyfile('../package/build/three.min.js','public/three.min.js')
+# The checked-in Three.js distribution is served from public/.
 s=s.replace("const maker=''","const maker=location.origin+'/'").replace("const envelope=''","const envelope=new URLSearchParams(location.search).get('gift')")
 s=s.replace('const data=raw64(envelope)',"""if(!/^[0-9a-f]{32}$/.test(envelope))throw Error()
     const response=await fetch('/api/gifts?id='+envelope)
